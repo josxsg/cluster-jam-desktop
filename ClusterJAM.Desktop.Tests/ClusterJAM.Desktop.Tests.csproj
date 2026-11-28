@@ -13,5 +13,6 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="2.8.0" PrivateAssets="all" />
         <ProjectReference Include="..\ClusterJAM.Desktop.App\ClusterJAM.Desktop.App.csproj" />
         <None Include="Contracts\auth.v1.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Contracts\catalog.v1.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>
