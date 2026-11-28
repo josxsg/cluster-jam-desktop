@@ -1,0 +1,107 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.AdminShellView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:ClusterJAM.Desktop.App.ViewModels"
+             xmlns:views="clr-namespace:ClusterJAM.Desktop.App.Views">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate DataType="{x:Type viewModels:CatalogModulePlaceholderViewModel}">
+                <views:CatalogPlaceholderView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{StaticResource SurfaceBackgroundBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Administrative navigation sidebar -->
+        <Border Background="{StaticResource BrandNavyBrush}" Padding="22,28">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="CLUSTER JAM" FontSize="23" FontWeight="Bold" Foreground="White" />
+                    <TextBlock Text="ADMINISTRACIÓN" Margin="0,6,0,0" Foreground="{StaticResource BrandMintBrush}" FontSize="11" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,32,0,0">
+                    <TextBlock Text="MÓDULOS" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource BrandSubtleOnDarkBrush}" Margin="0,0,0,12" />
+                    <Button Content="Catálogo"
+                            Style="{StaticResource SidebarNavButton}"
+                            Tag="{Binding CatalogNavTag}"
+                            Command="{Binding SelectModuleCommand}"
+                            CommandParameter="Catalog"
+                            AutomationProperties.Name="Módulo Catálogo" />
+                </StackPanel>
+
+                <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"
+                        BorderBrush="{StaticResource BrandNavyBorderBrush}" BorderThickness="1"
+                        CornerRadius="4" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Administrador" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{StaticResource BrandMintBrush}" />
+                        <TextBlock Text="{Binding SignedInEmail}" Foreground="White" FontSize="13"
+                                   FontWeight="SemiBold" Margin="0,4,0,12" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}"
+                                     AutomationProperties.Name="Verificando sesión" />
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="12" Margin="0,0,0,10"
+                                   Visibility="{Binding StatusMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
+                                   AutomationProperties.LiveSetting="Polite">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="Foreground" Value="{StaticResource BrandMintBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                            <Setter Property="Foreground" Value="#FCA5A5" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Content="Verificar sesión y permisos"
+                                Command="{Binding CheckSessionCommand}"
+                                Style="{StaticResource SidebarSecondaryButton}" />
+                        <Button Content="Cerrar sesión"
+                                Command="{Binding LogoutCommand}"
+                                Style="{StaticResource PrimaryButton}"
+                                Margin="0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Main workspace column -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Background="{StaticResource CardBackgroundBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                    Padding="28,18">
+                <DockPanel LastChildFill="False">
+                    <TextBlock Text="{Binding ActiveSectionTitle}" FontSize="22" FontWeight="SemiBold"
+                               VerticalAlignment="Center" DockPanel.Dock="Left" />
+                    <TextBlock Text="Sesión en memoria · Cierre automático por 30 min de inactividad"
+                               Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                               VerticalAlignment="Center" DockPanel.Dock="Right" />
+                </DockPanel>
+            </Border>
+
+            <ContentControl Grid.Row="1" Content="{Binding ActiveWorkspace}" Margin="28,24" />
+        </Grid>
+    </Grid>
+</UserControl>

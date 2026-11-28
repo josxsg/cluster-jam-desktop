@@ -1,0 +1,301 @@
+using ClusterJAM.Desktop.App.Infrastructure;
+using ClusterJAM.Desktop.Business.Authentication;
+using ClusterJAM.Desktop.Business.Errors;
+
+namespace ClusterJAM.Desktop.App.ViewModels;
+
+public sealed class ShellViewModel : ObservableObject, IDisposable
+{
+    private readonly AuthenticationService _authentication;
+    private readonly IAdminWorkspace _catalogWorkspace;
+    private readonly CancellationTokenSource _lifetime = new();
+    private AdminModule _selectedModule = AdminModule.Catalog;
+    private IAdminWorkspace _activeWorkspace;
+    private string _statusMessage = "";
+    private bool _isStatusError;
+    private bool _isBusy;
+    private bool _wasAuthenticatedAdmin;
+    private bool _disposed;
+
+    public ShellViewModel(AuthenticationService authentication, IAdminWorkspace? catalogWorkspace = null)
+    {
+        _authentication = authentication;
+        _catalogWorkspace = catalogWorkspace ?? new CatalogModulePlaceholderViewModel();
+        _activeWorkspace = _catalogWorkspace;
+        _wasAuthenticatedAdmin = _authentication.HasActiveSession;
+        Authentication = new AuthenticationViewModel(authentication);
+
+        SelectModuleCommand = new RelayCommand(SelectModule, () => !IsBusy && IsAuthenticatedAdmin);
+        CheckSessionCommand = new AsyncRelayCommand(() => RunAsync(CheckSessionAsync),
+            () => !IsBusy && IsAuthenticatedAdmin, HandleError);
+        LogoutCommand = new AsyncRelayCommand(() => RunAsync(LogoutAsync),
+            () => !IsBusy && IsAuthenticatedAdmin, HandleError);
+
+        _authentication.SessionChanged += OnSessionChanged;
+    }
+
+    public AuthenticationViewModel Authentication
+    {
+        get;
+    }
+
+    public RelayCommand SelectModuleCommand
+    {
+        get;
+    }
+
+    public AsyncRelayCommand CheckSessionCommand
+    {
+        get;
+    }
+
+    public AsyncRelayCommand LogoutCommand
+    {
+        get;
+    }
+
+    public bool IsAuthenticatedAdmin => _authentication.HasActiveSession;
+
+    public bool ShowAuthentication => !IsAuthenticatedAdmin;
+
+    public object ActiveRoot => IsAuthenticatedAdmin ? this : Authentication;
+
+    public string SignedInEmail => _authentication.Identity?.Email ?? "";
+
+    public AdminModule SelectedModule
+    {
+        get => _selectedModule;
+        private set
+        {
+            if (SetProperty(ref _selectedModule, value))
+            {
+                OnPropertyChanged(nameof(CatalogNavTag));
+            }
+        }
+    }
+
+    public string CatalogNavTag => SelectedModule == AdminModule.Catalog ? "Active" : "";
+
+    public IAdminWorkspace ActiveWorkspace
+    {
+        get => _activeWorkspace;
+        private set
+        {
+            if (SetProperty(ref _activeWorkspace, value))
+            {
+                OnPropertyChanged(nameof(ActiveSectionTitle));
+            }
+        }
+    }
+
+    public string ActiveSectionTitle => ActiveWorkspace.SectionTitle;
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set => SetProperty(ref _statusMessage, value);
+    }
+
+    public bool IsStatusError
+    {
+        get => _isStatusError;
+        private set => SetProperty(ref _isStatusError, value);
+    }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (SetProperty(ref _isBusy, value))
+            {
+                OnPropertyChanged(nameof(IsIdle));
+                NotifyCommands();
+            }
+        }
+    }
+
+    public bool IsIdle => !IsBusy;
+
+    public void RecordUserActivity() => _authentication.RecordActivity();
+
+    public async Task MaintainSessionAsync()
+    {
+        if (IsBusy || !_authentication.HasActiveSession)
+        {
+            return;
+        }
+        try
+        {
+            await _authentication.MaintainSessionAsync(_lifetime.Token);
+        }
+        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
+        {
+            ClearStatus();
+            Authentication.ShowNotice("", isError: false);
+        }
+        catch (ApiException error)
+        {
+            if (_authentication.HasActiveSession)
+            {
+                IsStatusError = true;
+                StatusMessage = AuthErrorMessages.For(error);
+            }
+            else
+            {
+                Authentication.ShowNotice(AuthErrorMessages.For(error), isError: true);
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            // Window closed during background maintenance.
+        }
+    }
+
+    private void SelectModule(object? parameter)
+    {
+        if (!Enum.TryParse<AdminModule>(parameter?.ToString(), out var module))
+        {
+            return;
+        }
+        SelectedModule = module;
+        ActiveWorkspace = module switch
+        {
+            AdminModule.Catalog => _catalogWorkspace,
+            _ => _catalogWorkspace
+        };
+    }
+
+    private async Task CheckSessionAsync()
+    {
+        try
+        {
+            await _authentication.CheckIdentityAsync(_lifetime.Token);
+            IsStatusError = false;
+            StatusMessage = "Identidad y permisos verificados con el servidor.";
+        }
+        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
+        {
+            ClearStatus();
+            Authentication.ShowNotice("", isError: false);
+        }
+    }
+
+    private async Task LogoutAsync()
+    {
+        try
+        {
+            await _authentication.LogoutAsync(_lifetime.Token);
+            Authentication.ShowNotice("Sesión cerrada.", isError: false);
+        }
+        catch (ApiException)
+        {
+            Authentication.ShowNotice(
+                "Se cerró la sesión en este equipo. No se pudo confirmar la revocación en el servidor.",
+                isError: true);
+        }
+    }
+
+    private async Task RunAsync(Func<Task> operation)
+    {
+        IsBusy = true;
+        ClearStatus();
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs args)
+    {
+        var isAdmin = _authentication.HasActiveSession;
+        OnPropertyChanged(nameof(IsAuthenticatedAdmin));
+        OnPropertyChanged(nameof(ShowAuthentication));
+        OnPropertyChanged(nameof(ActiveRoot));
+        OnPropertyChanged(nameof(SignedInEmail));
+
+        if (!_wasAuthenticatedAdmin && isAdmin)
+        {
+            ClearStatus();
+            SelectedModule = AdminModule.Catalog;
+            ActiveWorkspace = _catalogWorkspace;
+        }
+        else if (_wasAuthenticatedAdmin && !isAdmin)
+        {
+            ClearStatus();
+            _catalogWorkspace.OnSessionEnded();
+            if (_authentication.LastEndReason == SessionEndReason.IdleTimeout)
+            {
+                Authentication.ShowNotice(
+                    AuthErrorMessages.For(new ApiException("SESSION_IDLE_TIMEOUT", 401)),
+                    isError: true);
+            }
+            else if (_authentication.LastEndReason == SessionEndReason.SessionExpired)
+            {
+                Authentication.ShowNotice(
+                    AuthErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)),
+                    isError: true);
+            }
+        }
+
+        _wasAuthenticatedAdmin = isAdmin;
+        NotifyCommands();
+    }
+
+    private void HandleError(Exception error)
+    {
+        if (error is OperationCanceledException && _lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        var message = error switch
+        {
+            ArgumentException validation => validation.Message,
+            ApiException api => AuthErrorMessages.For(api),
+            _ => "Ocurrió un error inesperado. Cierra la aplicación y vuelve a intentar."
+        };
+        if (_authentication.HasActiveSession)
+        {
+            IsStatusError = true;
+            StatusMessage = message;
+        }
+        else
+        {
+            Authentication.ShowNotice(message, isError: true);
+        }
+    }
+
+    private void ClearStatus()
+    {
+        StatusMessage = "";
+        IsStatusError = false;
+    }
+
+    private void NotifyCommands()
+    {
+        SelectModuleCommand.NotifyCanExecuteChanged();
+        CheckSessionCommand.NotifyCanExecuteChanged();
+        LogoutCommand.NotifyCanExecuteChanged();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        _authentication.SessionChanged -= OnSessionChanged;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        Authentication.Dispose();
+        if (_catalogWorkspace is IDisposable disposableWorkspace)
+        {
+            disposableWorkspace.Dispose();
+        }
+    }
+}

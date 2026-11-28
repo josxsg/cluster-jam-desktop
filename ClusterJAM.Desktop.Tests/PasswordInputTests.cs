@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.ViewModels;
@@ -23,12 +24,13 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
         wpf.RunAsync(async () =>
         {
             var fake = new FakeAuthClient { Failure = code is null ? null : new ApiException(code, status) };
-            using var viewModel = new AuthenticationViewModel(new AuthenticationService(fake));
-            var window = await PrepareWindowAsync(viewModel);
+            using var shell = new ShellViewModel(new AuthenticationService(fake));
+            var viewModel = shell.Authentication;
+            var window = await PrepareWindowAsync(shell);
             try
             {
-                var email = (TextBox)window.FindName("EmailInput");
-                var password = (PasswordBox)window.FindName("PasswordInput");
+                var email = FindDescendant<TextBox>((DependencyObject)window.Content, "EmailInput");
+                var password = FindDescendant<PasswordBox>((DependencyObject)window.Content, "PasswordInput");
                 Assert.Empty(viewModel.Password);
                 email.Text = "admin@example.com";
                 password.Password = "SyntheticPassword123!";
@@ -39,6 +41,7 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
 
                 Assert.Equal(1, fake.LoginCount);
                 Assert.Equal(expectedScreen, viewModel.Screen);
+                Assert.Equal(code is null, shell.IsAuthenticatedAdmin);
                 Assert.Equal(code is not null, viewModel.IsError);
                 if (code is not null)
                 {
@@ -58,15 +61,17 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
     public Task FirstPasswordEntriesReachPasswordRecovery() =>
         wpf.RunAsync(async () =>
         {
-            using var viewModel = new AuthenticationViewModel(new AuthenticationService(new FakeAuthClient()));
+            using var shell = new ShellViewModel(new AuthenticationService(new FakeAuthClient()));
+            var viewModel = shell.Authentication;
             viewModel.NavigateCommand.Execute("ResetPassword");
-            var window = await PrepareWindowAsync(viewModel);
+            var window = await PrepareWindowAsync(shell);
             try
             {
-                ((TextBox)window.FindName("EmailInput")).Text = "admin@example.com";
-                ((TextBox)window.FindName("CodeInput")).Text = "012345";
-                ((PasswordBox)window.FindName("PasswordInput")).Password = "NewSyntheticPassword123!";
-                ((PasswordBox)window.FindName("ConfirmationInput")).Password = "NewSyntheticPassword123!";
+                var root = (DependencyObject)window.Content;
+                FindDescendant<TextBox>(root, "EmailInput").Text = "admin@example.com";
+                FindDescendant<TextBox>(root, "CodeInput").Text = "012345";
+                FindDescendant<PasswordBox>(root, "PasswordInput").Password = "NewSyntheticPassword123!";
+                FindDescendant<PasswordBox>(root, "ConfirmationInput").Password = "NewSyntheticPassword123!";
 
                 await viewModel.SubmitCommand.ExecuteAsync();
                 await Dispatcher.Yield(DispatcherPriority.Background);
@@ -88,11 +93,12 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
         wpf.RunAsync(async () =>
         {
             var fake = new FakeAuthClient { Failure = new ApiException("CONNECTION_FAILED") };
-            using var viewModel = new AuthenticationViewModel(new AuthenticationService(fake));
-            var window = await PrepareWindowAsync(viewModel);
+            using var shell = new ShellViewModel(new AuthenticationService(fake));
+            var viewModel = shell.Authentication;
+            var window = await PrepareWindowAsync(shell);
             try
             {
-                ((TextBox)window.FindName("EmailInput")).Text = "admin@example.com";
+                FindDescendant<TextBox>((DependencyObject)window.Content, "EmailInput").Text = "admin@example.com";
                 await viewModel.SubmitCommand.ExecuteAsync();
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 Assert.Equal(0, fake.LoginCount);
@@ -111,12 +117,14 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
         {
             var transport = new OfflineTransport();
             using var http = new HttpClient(transport) { BaseAddress = new Uri("https://localhost:8443/") };
-            using var viewModel = new AuthenticationViewModel(new AuthenticationService(new AuthHttpClient(http)));
-            var window = await PrepareWindowAsync(viewModel);
+            using var shell = new ShellViewModel(new AuthenticationService(new AuthHttpClient(http)));
+            var viewModel = shell.Authentication;
+            var window = await PrepareWindowAsync(shell);
             try
             {
-                ((TextBox)window.FindName("EmailInput")).Text = "admin@example.com";
-                var password = (PasswordBox)window.FindName("PasswordInput");
+                var root = (DependencyObject)window.Content;
+                FindDescendant<TextBox>(root, "EmailInput").Text = "admin@example.com";
+                var password = FindDescendant<PasswordBox>(root, "PasswordInput");
                 foreach (var attempt in new[] { 1, 2 })
                 {
                     password.Password = "SyntheticPassword123!";
@@ -137,7 +145,7 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
             }
         });
 
-    private static async Task<MainWindow> PrepareWindowAsync(AuthenticationViewModel viewModel)
+    private static async Task<MainWindow> PrepareWindowAsync(ShellViewModel viewModel)
     {
         var window = new MainWindow(viewModel);
         var content = (FrameworkElement)window.Content;
@@ -146,6 +154,26 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
         content.UpdateLayout();
         await Dispatcher.Yield(DispatcherPriority.Background);
         return window;
+    }
+
+    private static T FindDescendant<T>(DependencyObject root, string name) where T : FrameworkElement
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            if (current is T match && match.Name == name)
+            {
+                return match;
+            }
+            var count = VisualTreeHelper.GetChildrenCount(current);
+            for (var index = 0; index < count; index++)
+            {
+                queue.Enqueue(VisualTreeHelper.GetChild(current, index));
+            }
+        }
+        throw new InvalidOperationException($"Element '{name}' of type {typeof(T).Name} was not found.");
     }
 
     private sealed class OfflineTransport : HttpMessageHandler

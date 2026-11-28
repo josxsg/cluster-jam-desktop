@@ -7,10 +7,10 @@ namespace ClusterJAM.Desktop.App;
 
 public partial class MainWindow : Window
 {
-    private readonly AuthenticationViewModel _viewModel;
+    private readonly ShellViewModel _viewModel;
     private readonly DispatcherTimer _sessionTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
-    public MainWindow(AuthenticationViewModel viewModel)
+    public MainWindow(ShellViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;
