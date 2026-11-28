@@ -1,0 +1,328 @@
+using ClusterJAM.Desktop.Business.Catalog;
+using ClusterJAM.Desktop.Business.Common;
+using ClusterJAM.Desktop.Business.Errors;
+
+namespace ClusterJAM.Desktop.Tests;
+
+internal sealed class FakeCatalogClient : ICatalogClient
+{
+    public static readonly Guid ProductId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    public static readonly Guid VariantId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    public static readonly Guid MovementId = Guid.Parse("33333333-3333-4333-8333-333333333333");
+    public static readonly Guid PhotoId = Guid.Parse("44444444-4444-4444-8444-444444444444");
+    public static readonly Guid ActorId = Guid.Parse("55555555-5555-4555-8555-555555555555");
+
+    public ApiException? Failure
+    {
+        get; set;
+    }
+
+    public int ReferencesCallCount
+    {
+        get; private set;
+    }
+
+    public int CreatePhotoCallCount
+    {
+        get; private set;
+    }
+
+    public int ReplacePhotoCallCount
+    {
+        get; private set;
+    }
+
+    public int RetirePhotoCallCount
+    {
+        get; private set;
+    }
+
+    public string? LastIfMatch
+    {
+        get; private set;
+    }
+
+    public Guid? LastIdempotencyKey
+    {
+        get; private set;
+    }
+
+    public Func<Task>? BeforeReferences
+    {
+        get; set;
+    }
+
+    public VersionedResource<ProductPhoto>? CurrentPhoto
+    {
+        get; set;
+    }
+
+    public CatalogReferences References
+    {
+        get; set;
+    } = new(
+        [new CatalogTypeRef(1, "Playera"), new CatalogTypeRef(2, "Sudadera")],
+        [new CatalogSizeRef(1, "S", 1), new CatalogSizeRef(2, "M", 2)],
+        [new CatalogColorRef(1, "Negro", "#111111"), new CatalogColorRef(2, "Blanco", "#FFFFFF")]);
+
+    public async Task<CatalogReferences> GetReferencesAsync(CancellationToken cancellationToken = default)
+    {
+        ReferencesCallCount++;
+        if (BeforeReferences is not null)
+        {
+            await BeforeReferences();
+        }
+        ThrowIfFailed();
+        return References;
+    }
+
+    public Task<PagedResult<CatalogProduct>> ListProductsAsync(
+        int limit = 20,
+        Guid? after = null,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var item = new CatalogProduct(ProductId, 1, "Playera Core", "Algodón", CatalogStatus.Draft);
+        return Task.FromResult(new PagedResult<CatalogProduct>([item], null));
+    }
+
+    public Task<VersionedResource<CatalogProduct>> GetProductAsync(
+        Guid productId,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var item = new CatalogProduct(productId, 1, "Playera Core", "Algodón", CatalogStatus.Draft);
+        return Task.FromResult(new VersionedResource<CatalogProduct>(item, $"\"p-{productId:D}-1\""));
+    }
+
+    public Task<VersionedResource<CatalogProduct>> CreateProductAsync(
+        CreateProductInput input,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var item = new CatalogProduct(ProductId, input.TypeId, input.Name, input.Description, CatalogStatus.Draft);
+        return Task.FromResult(new VersionedResource<CatalogProduct>(item, $"\"p-{ProductId:D}-0\""));
+    }
+
+    public Task<VersionedResource<CatalogProduct>> EditProductAsync(
+        Guid productId,
+        string ifMatch,
+        EditProductInput input,
+        CancellationToken cancellationToken = default)
+    {
+        LastIfMatch = ifMatch;
+        ThrowIfFailed();
+        var item = new CatalogProduct(productId, input.TypeId, input.Name, input.Description, input.Status);
+        return Task.FromResult(new VersionedResource<CatalogProduct>(item, $"\"p-{productId:D}-2\""));
+    }
+
+    public Task<PagedResult<CatalogVariant>> ListVariantsAsync(
+        Guid productId,
+        int limit = 20,
+        Guid? after = null,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var item = new CatalogVariant(VariantId, productId, 1, 1, "CORE-S-BLK", 24950, "MXN", CatalogStatus.Draft);
+        return Task.FromResult(new PagedResult<CatalogVariant>([item], null));
+    }
+
+    public Task<VersionedResource<CatalogVariant>> GetVariantAsync(
+        Guid productId,
+        Guid variantId,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var item = new CatalogVariant(variantId, productId, 1, 1, "CORE-S-BLK", 24950, "MXN", CatalogStatus.Draft);
+        return Task.FromResult(new VersionedResource<CatalogVariant>(item, $"\"v-{variantId:D}-1\""));
+    }
+
+    public Task<VersionedResource<CatalogVariant>> CreateVariantAsync(
+        Guid productId,
+        CreateVariantInput input,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var item = new CatalogVariant(
+            VariantId, productId, input.SizeId, input.ColorId, input.Sku, input.BasePriceCents, "MXN",
+            CatalogStatus.Draft);
+        return Task.FromResult(new VersionedResource<CatalogVariant>(item, $"\"v-{VariantId:D}-0\""));
+    }
+
+    public Task<VersionedResource<CatalogVariant>> EditVariantAsync(
+        Guid productId,
+        Guid variantId,
+        string ifMatch,
+        EditVariantInput input,
+        CancellationToken cancellationToken = default)
+    {
+        LastIfMatch = ifMatch;
+        ThrowIfFailed();
+        var item = new CatalogVariant(
+            variantId, productId, 1, 1, "CORE-S-BLK", input.BasePriceCents, "MXN", input.Status);
+        return Task.FromResult(new VersionedResource<CatalogVariant>(item, $"\"v-{variantId:D}-2\""));
+    }
+
+    public Task<InventoryBalance> GetInventoryBalanceAsync(
+        Guid variantId,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        return Task.FromResult(new InventoryBalance(variantId, 15, 3, 12, 4));
+    }
+
+    public Task<InventoryAdjustmentResult> AdjustInventoryAsync(
+        Guid variantId,
+        Guid idempotencyKey,
+        InventoryAdjustmentInput input,
+        CancellationToken cancellationToken = default)
+    {
+        LastIdempotencyKey = idempotencyKey;
+        ThrowIfFailed();
+        var movement = new InventoryMovement(
+            MovementId,
+            variantId,
+            5,
+            "ADMIN_ADJUSTMENT",
+            input.QuantityDelta,
+            15,
+            15 + input.QuantityDelta,
+            3,
+            12 + input.QuantityDelta,
+            input.Reason,
+            ActorId,
+            new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        return Task.FromResult(new InventoryAdjustmentResult(
+            movement,
+            false,
+            new Uri($"/api/v1/admin/variants/{variantId:D}/inventory/movements/{MovementId:D}", UriKind.Relative)));
+    }
+
+    public Task<VersionedHistory<InventoryMovement>> ListInventoryMovementsAsync(
+        Guid variantId,
+        int afterVersion = 0,
+        int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        var movement = new InventoryMovement(
+            MovementId, variantId, 1, "ADMIN_ADJUSTMENT", 10, 0, 10, 0, 10, "Carga inicial", ActorId,
+            new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        return Task.FromResult(new VersionedHistory<InventoryMovement>([movement], null));
+    }
+
+    public Task<InventoryMovement> GetInventoryMovementAsync(
+        Guid variantId,
+        Guid movementId,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        return Task.FromResult(new InventoryMovement(
+            movementId, variantId, 1, "ADMIN_ADJUSTMENT", 10, 0, 10, 0, 10, "Carga inicial", ActorId,
+            new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero)));
+    }
+
+    public Task<VersionedResource<ProductPhoto>?> GetPhotoAsync(
+        Guid productId,
+        int colorId,
+        PhotoSide side,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        return Task.FromResult(CurrentPhoto);
+    }
+
+    public Task<VersionedResource<ProductPhoto>> CreatePhotoAsync(
+        Guid productId,
+        int colorId,
+        PhotoSide side,
+        string fileName,
+        string contentType,
+        byte[] content,
+        CancellationToken cancellationToken = default)
+    {
+        CreatePhotoCallCount++;
+        ThrowIfFailed();
+        CurrentPhoto = new VersionedResource<ProductPhoto>(
+            new ProductPhoto(PhotoId, productId, colorId, side, true),
+            "\"ph-1\"");
+        return Task.FromResult(CurrentPhoto);
+    }
+
+    public Task<VersionedResource<ProductPhoto>> ReplacePhotoAsync(
+        Guid productId,
+        int colorId,
+        PhotoSide side,
+        string ifMatch,
+        string fileName,
+        string contentType,
+        byte[] content,
+        CancellationToken cancellationToken = default)
+    {
+        ReplacePhotoCallCount++;
+        LastIfMatch = ifMatch;
+        ThrowIfFailed();
+        CurrentPhoto = new VersionedResource<ProductPhoto>(
+            new ProductPhoto(PhotoId, productId, colorId, side, true),
+            $"\"ph-{ReplacePhotoCallCount + 1}\"");
+        return Task.FromResult(CurrentPhoto);
+    }
+
+    public Task<VersionedResource<ProductPhoto>> RetirePhotoAsync(
+        Guid productId,
+        int colorId,
+        PhotoSide side,
+        string ifMatch,
+        CancellationToken cancellationToken = default)
+    {
+        RetirePhotoCallCount++;
+        LastIfMatch = ifMatch;
+        ThrowIfFailed();
+        CurrentPhoto = new VersionedResource<ProductPhoto>(
+            new ProductPhoto(PhotoId, productId, colorId, side, false),
+            "\"ph-retired\"");
+        return Task.FromResult(CurrentPhoto);
+    }
+
+    public Task<PhotoLinks> CreatePhotoLinksAsync(
+        Guid productId,
+        int colorId,
+        PhotoSide side,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailed();
+        return Task.FromResult(new PhotoLinks(
+            new Uri("https://demo.supabase.co/storage/v1/object/sign/catalog-photos/full.png?token=abc"),
+            new Uri("https://demo.supabase.co/storage/v1/object/sign/catalog-photos/thumb.png?token=xyz"),
+            new DateTimeOffset(2026, 11, 28, 12, 1, 0, TimeSpan.Zero)));
+    }
+
+    private void ThrowIfFailed()
+    {
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+    }
+}
+
+internal sealed class FakeMediaDownloader : IMediaDownloader
+{
+    public byte[] Payload { get; set; } = [0x89, 0x50, 0x4E, 0x47];
+    public int LastMaxBytes
+    {
+        get; private set;
+    }
+
+    public Uri? LastUri
+    {
+        get; private set;
+    }
+
+    public Task<byte[]> DownloadAsync(Uri uri, int maxBytes, CancellationToken cancellationToken = default)
+    {
+        LastUri = uri;
+        LastMaxBytes = maxBytes;
+        return Task.FromResult(Payload);
+    }
+}
