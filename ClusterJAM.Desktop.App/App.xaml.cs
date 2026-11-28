@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.Business.Authentication;
+using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Diagnostics;
 using ClusterJAM.Desktop.Data.Http;
@@ -12,8 +13,12 @@ namespace ClusterJAM.Desktop.App;
 
 public partial class App : Application
 {
+    private static readonly TimeSpan ShutdownLogoutTimeout = TimeSpan.FromSeconds(2);
+
     private HttpClient? _httpClient;
+    private HttpClient? _mediaHttpClient;
     private LocalDiagnostics? _diagnostics;
+    private AuthenticationService? _authentication;
 
     protected override void OnStartup(StartupEventArgs args)
     {
@@ -23,11 +28,16 @@ public partial class App : Application
             var settings = ApiSettings.Load(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
             // Composition root: only startup knows both Business and concrete Data adapters.
             _httpClient = ApiHttpClientFactory.Create(settings);
+            _mediaHttpClient = ApiHttpClientFactory.CreateSignedMediaClient();
             _diagnostics = new LocalDiagnostics(Path.Combine(Environment.GetFolderPath(
                 Environment.SpecialFolder.LocalApplicationData), "ClusterJAM", "Logs"));
-            IAuthClient client = new AuthHttpClient(_httpClient, diagnostics: _diagnostics.Write);
-            var authentication = new AuthenticationService(client);
-            MainWindow = new MainWindow(new AuthenticationViewModel(authentication));
+            var transport = new ApiHttpTransport(
+                _httpClient,
+                TimeSpan.FromSeconds(settings.TimeoutSeconds),
+                diagnostics: _diagnostics.Write);
+            IAuthClient authClient = new AuthHttpClient(transport);
+            _authentication = new AuthenticationService(authClient);
+            MainWindow = new MainWindow(new AuthenticationViewModel(_authentication));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -41,6 +51,12 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs args)
     {
+        if (_authentication is { HasActiveSession: true } authentication)
+        {
+            // Run on a thread-pool thread so exiting never deadlocks the WPF Dispatcher context.
+            Task.Run(() => authentication.LogoutBestEffortAsync(ShutdownLogoutTimeout)).GetAwaiter().GetResult();
+        }
+        _mediaHttpClient?.Dispose();
         _httpClient?.Dispose();
         _diagnostics?.Dispose();
         base.OnExit(args);

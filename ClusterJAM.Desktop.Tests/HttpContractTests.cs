@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using ClusterJAM.Desktop.Business.Errors;
+using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Http;
 using Xunit;

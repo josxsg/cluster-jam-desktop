@@ -6,11 +6,12 @@ using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.Business.Authentication;
 using ClusterJAM.Desktop.Business.Errors;
-using ClusterJAM.Desktop.Data.Http;
+using ClusterJAM.Desktop.Data.Auth;
 using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
 
+[Collection("WpfUi")]
 public sealed class PasswordInputTests
 {
     [Theory]

@@ -13,6 +13,7 @@ using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
 
+[Collection("WpfUi")]
 public sealed class RenderingTests
 {
     [Theory]

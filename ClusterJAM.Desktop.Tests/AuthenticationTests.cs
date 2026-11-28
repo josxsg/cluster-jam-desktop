@@ -77,8 +77,11 @@ public sealed class AuthenticationTests
         await viewModel.SubmitCommand.ExecuteAsync();
         fake.Role = "cliente";
         await viewModel.MaintainSessionAsync();
-        Assert.False(service.Identity!.IsAdministrator);
+        Assert.Null(service.Identity);
+        Assert.False(service.HasActiveSession);
+        Assert.Equal(1, fake.LogoutCount);
         Assert.Equal(AuthScreen.Restricted, viewModel.Screen);
+        await Assert.ThrowsAsync<ApiException>(() => service.GetAccessTokenAsync());
     }
 
     [Fact]

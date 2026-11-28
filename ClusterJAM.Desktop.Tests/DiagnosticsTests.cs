@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using ClusterJAM.Desktop.Business.Errors;
+using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Diagnostics;
 using ClusterJAM.Desktop.Data.Http;
 using Xunit;

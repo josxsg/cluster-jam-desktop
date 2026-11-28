@@ -6,6 +6,10 @@ namespace ClusterJAM.Desktop.Data.Http;
 
 public static class ApiHttpClientFactory
 {
+    public const long DefaultApiMaxResponseBufferBytes = 2 * 1024 * 1024;
+    public const long DefaultMediaMaxResponseBufferBytes = SignedMediaHttpClient.MaxAllowedBytes;
+    public const int MinimumUploadTimeoutSeconds = 60;
+
     public static HttpClient Create(ApiSettings settings)
     {
         var baseUri = settings.GetBaseUri();
@@ -45,8 +49,8 @@ public static class ApiHttpClientFactory
             return new HttpClient(handler)
             {
                 BaseAddress = baseUri,
-                Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds),
-                MaxResponseContentBufferSize = 64 * 1024
+                Timeout = TimeSpan.FromSeconds(Math.Max(settings.TimeoutSeconds, MinimumUploadTimeoutSeconds)),
+                MaxResponseContentBufferSize = DefaultApiMaxResponseBufferBytes
             };
         }
         catch (Exception error) when (error is IOException or CryptographicException)
@@ -54,6 +58,23 @@ public static class ApiHttpClientFactory
             handler.Dispose();
             throw new InvalidDataException("No se pudo cargar la CA local configurada.", error);
         }
+    }
+
+    // Separate client for external signed storage URLs (*.supabase.co): uses Windows OS TLS trust
+    // (never CustomRootTrust) and never attaches API Bearer credentials.
+    public static HttpClient CreateSignedMediaClient(int timeoutSeconds = 30)
+    {
+        var sockets = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        };
+        return new HttpClient(sockets)
+        {
+            Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 5, 120)),
+            MaxResponseContentBufferSize = DefaultMediaMaxResponseBufferBytes
+        };
     }
 
     private sealed class CertificateOwnerHandler(HttpMessageHandler innerHandler, X509Certificate2 root)

@@ -33,18 +33,22 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
     {
         get;
     }
+
     public AsyncRelayCommand ResendCommand
     {
         get;
     }
+
     public AsyncRelayCommand LogoutCommand
     {
         get;
     }
+
     public AsyncRelayCommand CheckSessionCommand
     {
         get;
     }
+
     public RelayCommand NavigateCommand
     {
         get;
@@ -52,29 +56,40 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
 
     public string Email
     {
-        get => _email; set => SetProperty(ref _email, value);
+        get => _email;
+        set => SetProperty(ref _email, value);
     }
+
     public string Password
     {
-        get => _password; set => SetProperty(ref _password, value);
+        get => _password;
+        set => SetProperty(ref _password, value);
     }
+
     public string PasswordConfirmation
     {
         get => _passwordConfirmation;
         set => SetProperty(ref _passwordConfirmation, value);
     }
+
     public string Code
     {
-        get => _code; set => SetProperty(ref _code, value);
+        get => _code;
+        set => SetProperty(ref _code, value);
     }
+
     public string Message
     {
-        get => _message; private set => SetProperty(ref _message, value);
+        get => _message;
+        private set => SetProperty(ref _message, value);
     }
+
     public bool IsError
     {
-        get => _isError; private set => SetProperty(ref _isError, value);
+        get => _isError;
+        private set => SetProperty(ref _isError, value);
     }
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -85,7 +100,9 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
             NotifyCommands();
         }
     }
+
     public bool IsIdle => !IsBusy;
+
     public AuthScreen Screen
     {
         get => _screen;
@@ -111,21 +128,24 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         AuthScreen.Administration => "Acceso verificado",
         _ => "Acceso de administrador"
     };
+
     public string Description => Screen switch
     {
         AuthScreen.RequestRecovery => "Si la cuenta puede recibir correos de recuperación, recibirás un código.",
         AuthScreen.ResetPassword => "Usa el código de recuperación y una contraseña de al menos 8 caracteres.",
         AuthScreen.Restricted => "Esta cuenta no tiene permisos de administrador. Usa una cuenta autorizada.",
         AuthScreen.Administration => "Tu cuenta de administrador está autenticada. "
-            + "La sesión se renueva mientras la aplicación está abierta.",
+            + "La sesión se renueva mientras haya actividad en la aplicación.",
         _ => "Inicia sesión con una cuenta autorizada para administrar Cluster JAM."
     };
+
     public string SubmitLabel => Screen switch
     {
         AuthScreen.RequestRecovery => "Solicitar código",
         AuthScreen.ResetPassword => "Guardar contraseña",
         _ => "Entrar al panel"
     };
+
     public bool IsLogin => Screen == AuthScreen.Login;
     public bool IsReset => Screen == AuthScreen.ResetPassword;
     public bool IsRecovery => Screen == AuthScreen.RequestRecovery;
@@ -137,15 +157,24 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
     public bool ShowCode => IsReset;
     public bool ShowSubmit => !IsRestricted && !IsAdministration;
     public bool ShowBack => !IsLogin && !IsRestricted && !IsAdministration;
-    public string SignedInEmail => _authentication.Identity?.Email ?? "";
+    public string SignedInEmail => _authentication.Identity?.Email ?? _authentication.RestrictedEmail ?? "";
+
+    public void RecordUserActivity() => _authentication.RecordActivity();
 
     private async Task SubmitAsync()
     {
         switch (Screen)
         {
             case AuthScreen.Login:
-                await _authentication.LoginAsync(Email, Password, _lifetime.Token);
-                ShowAuthenticatedScreen();
+                try
+                {
+                    await _authentication.LoginAsync(Email, Password, _lifetime.Token);
+                    ShowAuthenticatedScreen();
+                }
+                catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
+                {
+                    Screen = AuthScreen.Restricted;
+                }
                 break;
             case AuthScreen.RequestRecovery:
                 await _authentication.RequestRecoveryAsync(Email, _lifetime.Token);
@@ -171,40 +200,61 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
 
     private async Task LogoutAsync()
     {
+        var wasRestricted = IsRestricted;
         try
         {
             await _authentication.LogoutAsync(_lifetime.Token);
-            Message = "Sesión cerrada.";
+            Message = wasRestricted ? "" : "Sesión cerrada.";
         }
         catch (ApiException)
         {
             IsError = true;
             Message = "Se cerró la sesión en este equipo. No se pudo confirmar la revocación en el servidor.";
         }
-        finally { Screen = AuthScreen.Login; }
+        finally
+        {
+            Screen = AuthScreen.Login;
+        }
     }
 
     private async Task CheckSessionAsync()
     {
-        await _authentication.CheckIdentityAsync(_lifetime.Token);
-        ShowAuthenticatedScreen();
-        Message = "Identidad y permisos verificados con el servidor.";
+        try
+        {
+            await _authentication.CheckIdentityAsync(_lifetime.Token);
+            ShowAuthenticatedScreen();
+            Message = "Identidad y permisos verificados con el servidor.";
+        }
+        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
+        {
+            Screen = AuthScreen.Restricted;
+        }
     }
 
     public async Task MaintainSessionAsync()
     {
-        if (IsBusy || _authentication.Identity is null)
+        if (IsBusy || !_authentication.HasActiveSession)
         {
             return;
         }
-        await RunAsync(async () =>
+        try
         {
-            try
-            {
-                await _authentication.GetAccessTokenAsync(_lifetime.Token);
-            }
-            catch (ApiException error) { HandleError(error); }
-        });
+            await _authentication.MaintainSessionAsync(_lifetime.Token);
+        }
+        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
+        {
+            IsError = false;
+            Message = "";
+            Screen = AuthScreen.Restricted;
+        }
+        catch (ApiException error)
+        {
+            HandleError(error);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            // Window closed during background maintenance.
+        }
     }
 
     private void Navigate(object? parameter)
@@ -245,16 +295,26 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
     }
 
     private void ShowAuthenticatedScreen() => Screen = _authentication.Identity?.IsAdministrator == true
-        ? AuthScreen.Administration : AuthScreen.Restricted;
+        ? AuthScreen.Administration
+        : AuthScreen.Restricted;
 
     private void OnSessionChanged(object? sender, EventArgs args)
     {
         OnPropertyChanged(nameof(SignedInEmail));
-        if (_authentication.Identity is null && (IsAdministration || IsRestricted))
+        if (_authentication.Identity is null)
         {
-            Screen = AuthScreen.Login;
+            if (_authentication.LastEndReason == SessionEndReason.RoleRestricted
+                && !string.IsNullOrWhiteSpace(_authentication.RestrictedEmail))
+            {
+                Screen = AuthScreen.Restricted;
+                return;
+            }
+            if (IsAdministration || IsRestricted)
+            {
+                Screen = AuthScreen.Login;
+            }
         }
-        else if (_authentication.Identity is not null && (IsAdministration || IsRestricted))
+        else if (IsAdministration || IsRestricted)
         {
             ShowAuthenticatedScreen();
         }
@@ -278,7 +338,7 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
             Message += " El código pudo haberse consumido. Solicita otro antes de intentar de nuevo.";
         }
         if (error is ApiException { Status: 401 } && _authentication.Identity is null
-                 && (IsAdministration || IsRestricted))
+            && (IsAdministration || IsRestricted))
         {
             Screen = AuthScreen.Login;
         }
