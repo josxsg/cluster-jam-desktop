@@ -37,7 +37,7 @@ public partial class App : Application
                 diagnostics: _diagnostics.Write);
             IAuthClient authClient = new AuthHttpClient(transport);
             _authentication = new AuthenticationService(authClient);
-            MainWindow = new MainWindow(new AuthenticationViewModel(_authentication));
+            MainWindow = new MainWindow(new ShellViewModel(_authentication));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

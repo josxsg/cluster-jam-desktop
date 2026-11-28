@@ -161,6 +161,12 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
 
     public void RecordUserActivity() => _authentication.RecordActivity();
 
+    public void ShowNotice(string message, bool isError)
+    {
+        Message = message;
+        IsError = isError;
+    }
+
     private async Task SubmitAsync()
     {
         switch (Screen)

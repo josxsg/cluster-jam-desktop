@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
+using ClusterJAM.Desktop.App.Views;
 using ClusterJAM.Desktop.Business.Authentication;
 using Xunit;
 
@@ -23,7 +24,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("Restricted", 1120, 740)]
     [InlineData("Administration", 1120, 740)]
     [InlineData("ResetPassword", 820, 580)]
-    public Task AuthenticationScreensRenderWithoutBindingErrors(string screen, int width, int height) =>
+    [InlineData("Administration", 820, 580)]
+    public Task ShellAndAuthenticationScreensRenderWithoutBindingErrors(string screen, int width, int height) =>
         wpf.RunAsync(() => RenderAsync(screen, width, height));
 
     private static async Task RenderAsync(string screen, int width, int height)
@@ -35,18 +37,19 @@ public sealed class RenderingTests(WpfUiFixture wpf)
         try
         {
             var fake = new FakeAuthClient { Role = screen == "Restricted" ? "cliente" : "administrador" };
-            using var viewModel = new AuthenticationViewModel(new AuthenticationService(fake));
+            using var shell = new ShellViewModel(new AuthenticationService(fake));
+            var auth = shell.Authentication;
             if (screen is "Administration" or "Restricted")
             {
-                viewModel.Email = "admin@example.com";
-                viewModel.Password = "Password123!";
-                await viewModel.SubmitCommand.ExecuteAsync();
+                auth.Email = "admin@example.com";
+                auth.Password = "Password123!";
+                await auth.SubmitCommand.ExecuteAsync();
             }
             else
             {
-                viewModel.NavigateCommand.Execute(screen);
+                auth.NavigateCommand.Execute(screen);
             }
-            var window = new MainWindow(viewModel);
+            var window = new MainWindow(shell);
             try
             {
                 var content = (FrameworkElement)window.Content;
@@ -55,17 +58,27 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 content.UpdateLayout();
                 await Dispatcher.Yield(DispatcherPriority.Background);
 
-                // Verify the PasswordBox bridge in both directions and its clearing behavior.
-                var password = (PasswordBox)window.FindName("PasswordInput");
-                viewModel.Password = "synthetic-test-password";
-                await Dispatcher.Yield(DispatcherPriority.Background);
-                Assert.Equal(viewModel.Password, password.Password);
-                password.Password = "changed-test-password";
-                Assert.Equal(password.Password, viewModel.Password);
-                viewModel.Password = "";
-                await Dispatcher.Yield(DispatcherPriority.Background);
-                Assert.Empty(password.Password);
-                Assert.Empty(PasswordBinding.GetValue(password));
+                if (screen == "Administration")
+                {
+                    Assert.NotNull(FindDescendant<AdminShellView>(content));
+                    Assert.NotNull(FindDescendant<CatalogPlaceholderView>(content));
+                }
+                else
+                {
+                    // Verify the PasswordBox bridge in both directions and its clearing behavior.
+                    var password = FindDescendant<PasswordBox>(content, "PasswordInput");
+                    Assert.NotNull(password);
+                    auth.Password = "synthetic-test-password";
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    Assert.Equal(auth.Password, password!.Password);
+                    password.Password = "changed-test-password";
+                    Assert.Equal(password.Password, auth.Password);
+                    auth.Password = "";
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    Assert.Empty(password.Password);
+                    Assert.Empty(PasswordBinding.GetValue(password));
+                }
+
                 Assert.Empty(listener.Errors);
 
                 var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
@@ -86,6 +99,26 @@ public sealed class RenderingTests(WpfUiFixture wpf)
         {
             source.Listeners.Remove(listener);
         }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root, string? name = null) where T : FrameworkElement
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            if (current is T match && (name is null || match.Name == name))
+            {
+                return match;
+            }
+            var count = VisualTreeHelper.GetChildrenCount(current);
+            for (var index = 0; index < count; index++)
+            {
+                queue.Enqueue(VisualTreeHelper.GetChild(current, index));
+            }
+        }
+        return null;
     }
 
     private sealed class BindingErrors : TraceListener
