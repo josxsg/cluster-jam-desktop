@@ -6,25 +6,25 @@ using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.Business.Authentication;
 using ClusterJAM.Desktop.Business.Errors;
-using ClusterJAM.Desktop.Data.Http;
+using ClusterJAM.Desktop.Data.Auth;
 using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
 
-public sealed class PasswordInputTests
+[Collection("WpfUi")]
+public sealed class PasswordInputTests(WpfUiFixture wpf)
 {
     [Theory]
     [InlineData(null, 0, "", AuthScreen.Administration)]
     [InlineData("CONNECTION_FAILED", 0, "No se pudo conectar", AuthScreen.Login)]
     [InlineData("INVALID_CREDENTIALS", 401, "El correo o la contraseña son incorrectos", AuthScreen.Login)]
-    public void FirstPasswordEntryReachesLoginAndShowsItsActualResult(string? code, int status,
-        string expectedMessage, AuthScreen expectedScreen)
-    {
-        RunOnStaThread(() =>
+    public Task FirstPasswordEntryReachesLoginAndShowsItsActualResult(string? code, int status,
+        string expectedMessage, AuthScreen expectedScreen) =>
+        wpf.RunAsync(async () =>
         {
             var fake = new FakeAuthClient { Failure = code is null ? null : new ApiException(code, status) };
             using var viewModel = new AuthenticationViewModel(new AuthenticationService(fake));
-            var window = PrepareWindow(viewModel);
+            var window = await PrepareWindowAsync(viewModel);
             try
             {
                 var email = (TextBox)window.FindName("EmailInput");
@@ -34,7 +34,8 @@ public sealed class PasswordInputTests
                 password.Password = "SyntheticPassword123!";
                 Assert.Equal(password.Password, viewModel.Password);
 
-                viewModel.SubmitCommand.ExecuteAsync().GetAwaiter().GetResult();
+                await viewModel.SubmitCommand.ExecuteAsync();
+                await Dispatcher.Yield(DispatcherPriority.Background);
 
                 Assert.Equal(1, fake.LoginCount);
                 Assert.Equal(expectedScreen, viewModel.Screen);
@@ -47,18 +48,19 @@ public sealed class PasswordInputTests
                 Assert.Empty(password.Password);
                 Assert.Empty(viewModel.Password);
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         });
-    }
 
     [Fact]
-    public void FirstPasswordEntriesReachPasswordRecovery()
-    {
-        RunOnStaThread(() =>
+    public Task FirstPasswordEntriesReachPasswordRecovery() =>
+        wpf.RunAsync(async () =>
         {
             using var viewModel = new AuthenticationViewModel(new AuthenticationService(new FakeAuthClient()));
             viewModel.NavigateCommand.Execute("ResetPassword");
-            var window = PrepareWindow(viewModel);
+            var window = await PrepareWindowAsync(viewModel);
             try
             {
                 ((TextBox)window.FindName("EmailInput")).Text = "admin@example.com";
@@ -66,7 +68,8 @@ public sealed class PasswordInputTests
                 ((PasswordBox)window.FindName("PasswordInput")).Password = "NewSyntheticPassword123!";
                 ((PasswordBox)window.FindName("ConfirmationInput")).Password = "NewSyntheticPassword123!";
 
-                viewModel.SubmitCommand.ExecuteAsync().GetAwaiter().GetResult();
+                await viewModel.SubmitCommand.ExecuteAsync();
+                await Dispatcher.Yield(DispatcherPriority.Background);
 
                 Assert.Equal(AuthScreen.Login, viewModel.Screen);
                 Assert.False(viewModel.IsError);
@@ -74,39 +77,42 @@ public sealed class PasswordInputTests
                 Assert.Empty(viewModel.Password);
                 Assert.Empty(viewModel.PasswordConfirmation);
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         });
-    }
 
     [Fact]
-    public void EmptyPasswordShowsValidationWithoutCallingServer()
-    {
-        RunOnStaThread(() =>
+    public Task EmptyPasswordShowsValidationWithoutCallingServer() =>
+        wpf.RunAsync(async () =>
         {
             var fake = new FakeAuthClient { Failure = new ApiException("CONNECTION_FAILED") };
             using var viewModel = new AuthenticationViewModel(new AuthenticationService(fake));
-            var window = PrepareWindow(viewModel);
+            var window = await PrepareWindowAsync(viewModel);
             try
             {
                 ((TextBox)window.FindName("EmailInput")).Text = "admin@example.com";
-                viewModel.SubmitCommand.ExecuteAsync().GetAwaiter().GetResult();
+                await viewModel.SubmitCommand.ExecuteAsync();
+                await Dispatcher.Yield(DispatcherPriority.Background);
                 Assert.Equal(0, fake.LoginCount);
                 Assert.True(viewModel.IsError);
                 Assert.Equal("Escribe tu contraseña.", viewModel.Message);
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         });
-    }
 
     [Fact]
-    public void OfflineLoginCanBeRetriedAfterPasswordIsCleared()
-    {
-        RunOnStaThread(() =>
+    public Task OfflineLoginCanBeRetriedAfterPasswordIsCleared() =>
+        wpf.RunAsync(async () =>
         {
             var transport = new OfflineTransport();
             using var http = new HttpClient(transport) { BaseAddress = new Uri("https://localhost:8443/") };
             using var viewModel = new AuthenticationViewModel(new AuthenticationService(new AuthHttpClient(http)));
-            var window = PrepareWindow(viewModel);
+            var window = await PrepareWindowAsync(viewModel);
             try
             {
                 ((TextBox)window.FindName("EmailInput")).Text = "admin@example.com";
@@ -115,7 +121,8 @@ public sealed class PasswordInputTests
                 {
                     password.Password = "SyntheticPassword123!";
                     Assert.Equal(password.Password, viewModel.Password);
-                    viewModel.SubmitCommand.ExecuteAsync().GetAwaiter().GetResult();
+                    await viewModel.SubmitCommand.ExecuteAsync();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
                     Assert.Equal(attempt, transport.RequestCount);
                     Assert.Equal(AuthScreen.Login, viewModel.Screen);
                     Assert.True(viewModel.IsError);
@@ -124,39 +131,21 @@ public sealed class PasswordInputTests
                     Assert.Empty(password.Password);
                 }
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         });
-    }
 
-    private static MainWindow PrepareWindow(AuthenticationViewModel viewModel)
+    private static async Task<MainWindow> PrepareWindowAsync(AuthenticationViewModel viewModel)
     {
         var window = new MainWindow(viewModel);
         var content = (FrameworkElement)window.Content;
         content.Measure(new Size(1120, 740));
         content.Arrange(new Rect(0, 0, 1120, 740));
         content.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+        await Dispatcher.Yield(DispatcherPriority.Background);
         return window;
-    }
-
-    private static void RunOnStaThread(Action assertion)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                assertion();
-            }
-            catch (Exception error) { failure = error; }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "WPF input test timed out.");
-        if (failure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-        }
     }
 
     private sealed class OfflineTransport : HttpMessageHandler

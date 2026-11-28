@@ -1,4 +1,5 @@
 using ClusterJAM.Desktop.Business.Errors;
+using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Http;
 

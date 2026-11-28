@@ -17,6 +17,8 @@ public static class AuthErrorMessages
             "INVALID_RECOVERY_CODE" => "El código de recuperación no es válido, venció o ya se utilizó.",
             "PASSWORD_RECOVERY_NOT_ALLOWED" => "No se permite recuperar esta cuenta.",
             "INVALID_APP_ROLE" => "Esta cuenta no tiene un rol de aplicación válido.",
+            "ADMIN_ROLE_REQUIRED" => "Esta cuenta no tiene permisos de administrador.",
+            "SESSION_IDLE_TIMEOUT" => "Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.",
             "INVALID_REFRESH_TOKEN" or "INVALID_ACCESS_TOKEN" or "SESSION_EXPIRED" =>
                 "Tu sesión terminó. Vuelve a iniciar sesión.",
             "SESSION_REFRESH_CONFLICT" => "Otra renovación está en curso. Espera antes de volver a intentar.",

@@ -3,31 +3,56 @@ using ClusterJAM.Desktop.Business.Errors;
 
 namespace ClusterJAM.Desktop.Tests;
 
-internal sealed class FakeAuthClient : IAuthClient
+internal sealed class FakeAuthClient(TimeProvider? timeProvider = null) : IAuthClient
 {
     public static readonly Guid UserId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private DateTimeOffset? _expiration;
+
     public string Role { get; set; } = "administrador";
-    public DateTimeOffset Expiration { get; set; } = DateTimeOffset.UtcNow.AddHours(1);
+
+    public DateTimeOffset Expiration
+    {
+        get => _expiration ?? _timeProvider.GetUtcNow().AddHours(1);
+        set => _expiration = value;
+    }
+
     public ApiException? Failure
     {
         get; set;
     }
+
     public int RenewalCount
     {
         get; private set;
     }
+
     public int LoginCount
     {
         get; private set;
     }
+
     public int RecoveryCount
     {
         get; private set;
     }
+
+    public int LogoutCount
+    {
+        get; private set;
+    }
+
     public Func<Task>? BeforeRenewal
     {
         get; set;
     }
+
+    public Func<CancellationToken, Task>? BeforeLogout
+    {
+        get; set;
+    }
+
     public bool FailNextIdentity
     {
         get; set;
@@ -78,7 +103,7 @@ internal sealed class FakeAuthClient : IAuthClient
             await BeforeRenewal();
         }
         ThrowIfFailed();
-        Expiration = DateTimeOffset.UtcNow.AddHours(1);
+        Expiration = _timeProvider.GetUtcNow().AddHours(1);
         return Session("rotated-access-token");
     }
 
@@ -93,9 +118,13 @@ internal sealed class FakeAuthClient : IAuthClient
         return Task.FromResult(new AuthIdentity(UserId, "admin@example.com", Role));
     }
 
-    public Task LogoutAsync(string accessToken, CancellationToken cancellationToken)
+    public async Task LogoutAsync(string accessToken, CancellationToken cancellationToken)
     {
+        LogoutCount++;
+        if (BeforeLogout is not null)
+        {
+            await BeforeLogout(cancellationToken);
+        }
         ThrowIfFailed();
-        return Task.CompletedTask;
     }
 }
