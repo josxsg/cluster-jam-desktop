@@ -348,6 +348,26 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
 
     public void ShowInfo(string message) => InfoMessage = message;
 
+    public void UpsertProduct(CatalogProduct product)
+    {
+        var updated = false;
+        for (var index = 0; index < _loadedProducts.Count; index++)
+        {
+            if (_loadedProducts[index].Id == product.Id)
+            {
+                _loadedProducts[index] = product;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated && _loadedProductIds.Add(product.Id))
+        {
+            _loadedProducts.Insert(0, product);
+        }
+        _hasLoadedOnce = true;
+        ApplyFilters();
+    }
+
     public void Reset()
     {
         _sessionCts.Cancel();

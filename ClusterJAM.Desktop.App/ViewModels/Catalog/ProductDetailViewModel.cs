@@ -1,0 +1,99 @@
+using ClusterJAM.Desktop.App.Infrastructure;
+using ClusterJAM.Desktop.Business.Catalog;
+using ClusterJAM.Desktop.Business.Common;
+
+namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
+
+public sealed class ProductDetailViewModel : ObservableObject, IDisposable
+{
+    private readonly CatalogReferences _references;
+    private CatalogProduct _product;
+    private int _selectedTabIndex;
+    private bool _disposed;
+
+    public ProductDetailViewModel(
+        CatalogService catalog,
+        CatalogReferences references,
+        CatalogProduct initialProduct,
+        string? initialETag = null)
+    {
+        _references = references;
+        _product = initialProduct;
+        Editor = new ProductEditorViewModel(catalog, references, initialProduct, initialETag);
+        Variants = new ProductVariantsViewModel(catalog, initialProduct.Id, references);
+        Editor.ProductSaved += OnProductSaved;
+        BackCommand = new RelayCommand(_ => BackRequested?.Invoke(this, EventArgs.Empty));
+    }
+
+    public event EventHandler? BackRequested;
+    public event EventHandler<CatalogProduct>? ProductUpdated;
+
+    public RelayCommand BackCommand
+    {
+        get;
+    }
+
+    public ProductEditorViewModel Editor
+    {
+        get;
+    }
+
+    public ProductVariantsViewModel Variants
+    {
+        get;
+    }
+
+    public CatalogProduct Product => _product;
+
+    public Guid ProductId => _product.Id;
+
+    public string Name => _product.Name;
+
+    public string TypeName =>
+        _references.Types.FirstOrDefault(type => type.Id == _product.TypeId)?.Name ?? $"Tipo #{_product.TypeId}";
+
+    public CatalogStatus Status => _product.Status;
+
+    public int SelectedTabIndex
+    {
+        get => _selectedTabIndex;
+        set
+        {
+            if (SetProperty(ref _selectedTabIndex, value) && value == 1)
+            {
+                _ = Variants.EnsureLoadedAsync();
+            }
+        }
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (!Editor.HasETag)
+        {
+            await Editor.LoadCurrentAsync();
+        }
+        await Variants.EnsureLoadedAsync();
+    }
+
+    private void OnProductSaved(object? sender, VersionedResource<CatalogProduct> saved)
+    {
+        _product = saved.Value;
+        OnPropertyChanged(nameof(Product));
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(TypeName));
+        OnPropertyChanged(nameof(Status));
+        ProductUpdated?.Invoke(this, saved.Value);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        Editor.ProductSaved -= OnProductSaved;
+        Editor.Dispose();
+        Variants.Dispose();
+    }
+}

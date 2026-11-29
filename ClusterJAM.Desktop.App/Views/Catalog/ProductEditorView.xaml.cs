@@ -2,9 +2,9 @@ using System.Windows.Controls;
 
 namespace ClusterJAM.Desktop.App.Views.Catalog;
 
-public partial class ProductOverviewView : UserControl
+public partial class ProductEditorView : UserControl
 {
-    public ProductOverviewView()
+    public ProductEditorView()
     {
         InitializeComponent();
     }

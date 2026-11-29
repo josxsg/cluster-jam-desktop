@@ -11,8 +11,11 @@
             <DataTemplate DataType="{x:Type catalogVm:CatalogProductsViewModel}">
                 <catalogViews:CatalogProductsView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type catalogVm:ProductOverviewViewModel}">
-                <catalogViews:ProductOverviewView />
+            <DataTemplate DataType="{x:Type catalogVm:ProductEditorViewModel}">
+                <catalogViews:ProductEditorView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type catalogVm:ProductDetailViewModel}">
+                <catalogViews:ProductDetailView />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>

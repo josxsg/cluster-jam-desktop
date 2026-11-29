@@ -57,6 +57,36 @@ internal sealed class FakeCatalogClient : ICatalogClient
         get; set;
     }
 
+    public Func<Guid, VersionedResource<CatalogProduct>>? GetProductHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, string, EditProductInput, VersionedResource<CatalogProduct>>? EditProductHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, int, Guid?, PagedResult<CatalogVariant>>? ListVariantsHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, Guid, VersionedResource<CatalogVariant>>? GetVariantHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, CreateVariantInput, VersionedResource<CatalogVariant>>? CreateVariantHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, Guid, string, EditVariantInput, VersionedResource<CatalogVariant>>? EditVariantHandler
+    {
+        get; set;
+    }
+
     public VersionedResource<ProductPhoto>? CurrentPhoto
     {
         get; set;
@@ -100,6 +130,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (GetProductHandler is not null)
+        {
+            return Task.FromResult(GetProductHandler(productId));
+        }
         var item = new CatalogProduct(productId, 1, "Playera Core", "Algodón", CatalogStatus.Draft);
         return Task.FromResult(new VersionedResource<CatalogProduct>(item, $"\"p-{productId:D}-1\""));
     }
@@ -121,6 +155,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
     {
         LastIfMatch = ifMatch;
         ThrowIfFailed();
+        if (EditProductHandler is not null)
+        {
+            return Task.FromResult(EditProductHandler(productId, ifMatch, input));
+        }
         var item = new CatalogProduct(productId, input.TypeId, input.Name, input.Description, input.Status);
         return Task.FromResult(new VersionedResource<CatalogProduct>(item, $"\"p-{productId:D}-2\""));
     }
@@ -132,6 +170,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (ListVariantsHandler is not null)
+        {
+            return Task.FromResult(ListVariantsHandler(productId, limit, after));
+        }
         var item = new CatalogVariant(VariantId, productId, 1, 1, "CORE-S-BLK", 24950, "MXN", CatalogStatus.Draft);
         return Task.FromResult(new PagedResult<CatalogVariant>([item], null));
     }
@@ -142,6 +184,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (GetVariantHandler is not null)
+        {
+            return Task.FromResult(GetVariantHandler(productId, variantId));
+        }
         var item = new CatalogVariant(variantId, productId, 1, 1, "CORE-S-BLK", 24950, "MXN", CatalogStatus.Draft);
         return Task.FromResult(new VersionedResource<CatalogVariant>(item, $"\"v-{variantId:D}-1\""));
     }
@@ -152,6 +198,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (CreateVariantHandler is not null)
+        {
+            return Task.FromResult(CreateVariantHandler(productId, input));
+        }
         var item = new CatalogVariant(
             VariantId, productId, input.SizeId, input.ColorId, input.Sku, input.BasePriceCents, "MXN",
             CatalogStatus.Draft);
@@ -167,6 +217,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
     {
         LastIfMatch = ifMatch;
         ThrowIfFailed();
+        if (EditVariantHandler is not null)
+        {
+            return Task.FromResult(EditVariantHandler(productId, variantId, ifMatch, input));
+        }
         var item = new CatalogVariant(
             variantId, productId, 1, 1, "CORE-S-BLK", input.BasePriceCents, "MXN", input.Status);
         return Task.FromResult(new VersionedResource<CatalogVariant>(item, $"\"v-{variantId:D}-2\""));

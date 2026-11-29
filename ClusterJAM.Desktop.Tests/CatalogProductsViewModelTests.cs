@@ -150,9 +150,9 @@ public sealed class CatalogProductsViewModelTests
         var selected = workspace.Products.FilteredProducts[0];
         await workspace.OpenProductDetailAsync(selected.Product);
 
-        var detail = Assert.IsType<ProductOverviewViewModel>(workspace.ActiveView);
+        var detail = Assert.IsType<ProductDetailViewModel>(workspace.ActiveView);
         Assert.Equal(selected.Id, detail.ProductId);
-        Assert.Equal($"\"p-{selected.Id:D}-1\"", detail.ETag);
+        Assert.Equal($"\"p-{selected.Id:D}-1\"", detail.Editor.ETag);
         Assert.Equal("Playera", detail.TypeName);
 
         detail.BackCommand.Execute(null);
