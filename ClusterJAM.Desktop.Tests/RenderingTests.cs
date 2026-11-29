@@ -35,7 +35,10 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [Theory]
     [InlineData("CatalogList", 1180, 780)]
     [InlineData("CatalogList", 820, 620)]
-    [InlineData("CatalogDetail", 1180, 780)]
+    [InlineData("CatalogCreate", 1180, 780)]
+    [InlineData("CatalogDetailEditor", 1180, 780)]
+    [InlineData("CatalogDetailVariants", 1180, 780)]
+    [InlineData("CatalogDetailVariants", 820, 620)]
     public Task CatalogWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
         wpf.RunAsync(() => RenderCatalogAsync(scenario, width, height));
 
@@ -133,9 +136,20 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             await shell.Authentication.SubmitCommand.ExecuteAsync();
             await workspace.OnActivatedAsync();
 
-            if (scenario == "CatalogDetail")
+            if (scenario == "CatalogCreate")
+            {
+                await workspace.OpenCreateProductAsync();
+            }
+            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants")
             {
                 await workspace.OpenProductDetailAsync(workspace.Products.FilteredProducts[0].Product);
+                if (scenario == "CatalogDetailVariants" && workspace.ActiveView is ProductDetailViewModel detail)
+                {
+                    detail.SelectedTabIndex = 1;
+                    await detail.Variants.EnsureLoadedAsync();
+                    detail.Variants.SelectedVariant = detail.Variants.Variants[0];
+                    await detail.Variants.OpenEditEditorAsync();
+                }
             }
 
             var window = new MainWindow(shell);
@@ -149,13 +163,22 @@ public sealed class RenderingTests(WpfUiFixture wpf)
 
                 Assert.NotNull(FindDescendant<AdminShellView>(content));
                 Assert.NotNull(FindDescendant<CatalogWorkspaceView>(content));
-                if (scenario == "CatalogDetail")
+                switch (scenario)
                 {
-                    Assert.NotNull(FindDescendant<ProductOverviewView>(content));
-                }
-                else
-                {
-                    Assert.NotNull(FindDescendant<CatalogProductsView>(content));
+                    case "CatalogList":
+                        Assert.NotNull(FindDescendant<CatalogProductsView>(content));
+                        break;
+                    case "CatalogCreate":
+                        Assert.NotNull(FindDescendant<ProductEditorView>(content));
+                        break;
+                    case "CatalogDetailEditor":
+                        Assert.NotNull(FindDescendant<ProductDetailView>(content));
+                        Assert.NotNull(FindDescendant<ProductEditorView>(content));
+                        break;
+                    case "CatalogDetailVariants":
+                        Assert.NotNull(FindDescendant<ProductDetailView>(content));
+                        Assert.NotNull(FindDescendant<ProductVariantsView>(content));
+                        break;
                 }
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);

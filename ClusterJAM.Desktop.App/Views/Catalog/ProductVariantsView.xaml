@@ -1,0 +1,277 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Catalog.ProductVariantsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                <TextBlock Text="Variantes del producto" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource TextSecondaryBrush}"
+                           FontSize="12" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="12,8" />
+                <Button Content="Editar seleccionada" Command="{Binding EditVariantCommand}" Margin="0,0,8,0" Padding="12,8" />
+                <Button Content="Nueva variante" Command="{Binding NewVariantCommand}"
+                        Style="{StaticResource PrimaryButton}" Margin="0" Padding="12,8" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                Padding="12,10" Margin="0,0,0,10"
+                Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Reintentar" Command="{Binding ReloadCommand}"
+                        Style="{StaticResource DangerButton}" Padding="10,6" Margin="10,0,0,0" FontSize="13" />
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                           FontSize="13" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <ProgressBar Grid.Row="2" IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                     Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenFalse}}"
+                     AutomationProperties.Name="Cargando variantes" />
+
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Variants list column -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DataGrid Grid.Row="0" Style="{StaticResource AdminDataGrid}"
+                          ItemsSource="{Binding Variants}"
+                          SelectedItem="{Binding SelectedVariant}"
+                          MouseDoubleClick="OnVariantDoubleClick"
+                          Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenFalse}}"
+                          AutomationProperties.Name="Tabla de variantes">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="1.5*" />
+                        <DataGridTextColumn Header="Talla" Binding="{Binding SizeCode}" Width="80" />
+                        <DataGridTemplateColumn Header="Color" Width="1.2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
+                                        <Border Width="14" Height="14" CornerRadius="7"
+                                                BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1"
+                                                Background="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
+                                                Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding ColorName}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Precio"
+                                            Binding="{Binding BasePriceCents, Converter={StaticResource CentsToMxn}}"
+                                            Width="125" />
+                        <DataGridTemplateColumn Header="Estado" Width="115">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource StatusBadgeBorder}" Margin="8,0"
+                                            Background="{Binding Status, Converter={StaticResource CatalogStatusToBackground}}">
+                                        <TextBlock Text="{Binding Status, Converter={StaticResource CatalogStatusToText}}"
+                                                   Foreground="{Binding Status, Converter={StaticResource CatalogStatusToForeground}}"
+                                                   FontSize="12" FontWeight="SemiBold" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <Border Grid.Row="0" Style="{StaticResource CardBorder}" VerticalAlignment="Top"
+                        Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenTrue}}">
+                    <StackPanel HorizontalAlignment="Center" MaxWidth="400" Margin="0,20">
+                        <TextBlock Text="Este producto aún no tiene variantes" FontSize="16" FontWeight="SemiBold"
+                                   TextAlignment="Center" />
+                        <TextBlock Text="Crea la primera variante definiendo SKU, talla, color y precio base en MXN."
+                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,8,0,16"
+                                   TextAlignment="Center" />
+                        <Button Content="Nueva variante" Command="{Binding NewVariantCommand}"
+                                Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0" />
+                    </StackPanel>
+                </Border>
+
+                <DockPanel Grid.Row="1" Margin="0,10,0,0" LastChildFill="False"
+                           Visibility="{Binding HasMorePages, Converter={StaticResource VisibleWhenTrue}}">
+                    <Button DockPanel.Dock="Right" Content="Cargar más variantes" Command="{Binding LoadMoreCommand}"
+                            Style="{StaticResource PrimaryButton}" Margin="0" Padding="12,8" />
+                </DockPanel>
+            </Grid>
+
+            <!-- Side variant create/edit panel -->
+            <Border Grid.Column="1" Width="340" Margin="16,0,0,0" Style="{StaticResource CardBorder}"
+                    Visibility="{Binding HasActiveEditor, Converter={StaticResource VisibleWhenTrue}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel DataContext="{Binding ActiveEditor}">
+                        <DockPanel LastChildFill="False" Margin="0,0,0,10">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding FormTitle}" FontSize="16"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Content="Cerrar" Command="{Binding CloseCommand}"
+                                    Padding="8,4" FontSize="12" Margin="0" />
+                        </DockPanel>
+
+                        <TextBlock Text="{Binding RevisionLabel}" FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"
+                                   Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}" />
+
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}" />
+
+                        <!-- Stale ETag conflict banner -->
+                        <Border Background="{StaticResource ErrorSurfaceBrush}"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="10" Margin="0,0,0,10"
+                                Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                                           FontSize="12" Margin="0,0,0,8" />
+                                <Button Content="Recargar versión actual" Command="{Binding ReloadCurrentCommand}"
+                                        Style="{StaticResource DangerButton}" Padding="10,6" FontSize="12" Margin="0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- General error banner -->
+                        <Border Background="{StaticResource ErrorSurfaceBrush}"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="10" Margin="0,0,0,10"
+                                Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
+                            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                                       FontSize="12" AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+
+                        <!-- Success banner -->
+                        <Border Background="{StaticResource BrandAccentSoftBrush}"
+                                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="10" Margin="0,0,0,10"
+                                Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                            <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
+                                       FontSize="12" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+
+                        <StackPanel IsEnabled="{Binding IsIdle}">
+                            <!-- Create-only fields: SKU, Size, Color -->
+                            <StackPanel Visibility="{Binding IsCreateMode, Converter={StaticResource VisibleWhenTrue}}">
+                                <Label Content="SKU" Target="{Binding ElementName=VariantSkuInput}" Padding="0" />
+                                <TextBox x:Name="VariantSkuInput"
+                                         Text="{Binding Sku, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                         MaxLength="60" Margin="0,4,0,2"
+                                         AutomationProperties.Name="SKU de la variante" />
+                                <TextBlock Style="{StaticResource FieldErrorText}"
+                                           Text="{Binding ElementName=VariantSkuInput, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                           Visibility="{Binding ElementName=VariantSkuInput, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                                <Label Content="Talla" Target="{Binding ElementName=VariantSizeCombo}"
+                                       Padding="0" Margin="0,8,0,0" />
+                                <ComboBox x:Name="VariantSizeCombo"
+                                          ItemsSource="{Binding Sizes}"
+                                          SelectedItem="{Binding SelectedSize, ValidatesOnNotifyDataErrors=True}"
+                                          DisplayMemberPath="Code" Margin="0,4,0,2"
+                                          AutomationProperties.Name="Talla de la variante" />
+                                <TextBlock Style="{StaticResource FieldErrorText}"
+                                           Text="{Binding ElementName=VariantSizeCombo, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                           Visibility="{Binding ElementName=VariantSizeCombo, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                                <Label Content="Color" Target="{Binding ElementName=VariantColorCombo}"
+                                       Padding="0" Margin="0,8,0,0" />
+                                <ComboBox x:Name="VariantColorCombo"
+                                          ItemsSource="{Binding Colors}"
+                                          SelectedItem="{Binding SelectedColor, ValidatesOnNotifyDataErrors=True}"
+                                          Margin="0,4,0,2"
+                                          AutomationProperties.Name="Color de la variante">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="14" Height="14" CornerRadius="7"
+                                                        BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1"
+                                                        Background="{Binding Hex, Converter={StaticResource HexToBrush}}"
+                                                        Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Style="{StaticResource FieldErrorText}"
+                                           Text="{Binding ElementName=VariantColorCombo, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                           Visibility="{Binding ElementName=VariantColorCombo, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+                            </StackPanel>
+
+                            <!-- Edit-only immutable attributes summary -->
+                            <Border Background="{StaticResource SurfaceBackgroundBrush}" CornerRadius="4"
+                                    Padding="10" Margin="0,0,0,10"
+                                    Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Sku, StringFormat='SKU: {0}'}" FontWeight="SemiBold" FontSize="13" />
+                                    <TextBlock Text="{Binding ReadOnlySizeLabel, StringFormat='Talla: {0}'}" FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock Text="Color: " FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <Border Width="12" Height="12" CornerRadius="6"
+                                                BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1"
+                                                Background="{Binding ReadOnlyColorHex, Converter={StaticResource HexToBrush}}"
+                                                Margin="2,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ReadOnlyColorLabel}" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Price (MXN) -->
+                            <Label Content="Precio base (MXN)" Target="{Binding ElementName=VariantPriceInput}"
+                                   Padding="0" Margin="0,6,0,0" />
+                            <TextBox x:Name="VariantPriceInput"
+                                     Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                     Margin="0,4,0,2"
+                                     AutomationProperties.Name="Precio en pesos MXN" />
+                            <TextBlock Text="Ejemplo: 249.50 (rango $0.01 a $100,000.00 MXN)."
+                                       Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,2,0,4" />
+                            <TextBlock Style="{StaticResource FieldErrorText}"
+                                       Text="{Binding ElementName=VariantPriceInput, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                       Visibility="{Binding ElementName=VariantPriceInput, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                            <!-- Edit-only status -->
+                            <StackPanel Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}"
+                                        Margin="0,8,0,0">
+                                <Label Content="Estado" Target="{Binding ElementName=VariantStatusCombo}" Padding="0" />
+                                <ComboBox x:Name="VariantStatusCombo"
+                                          ItemsSource="{Binding AvailableStatuses}"
+                                          SelectedItem="{Binding SelectedStatus, ValidatesOnNotifyDataErrors=True}"
+                                          DisplayMemberPath="Label" Margin="0,4,0,2"
+                                          AutomationProperties.Name="Estado de la variante" />
+                                <TextBlock Style="{StaticResource FieldErrorText}"
+                                           Text="{Binding ElementName=VariantStatusCombo, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                           Visibility="{Binding ElementName=VariantStatusCombo, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Button Content="{Binding SubmitLabel}" Command="{Binding SaveCommand}"
+                                Style="{StaticResource PrimaryButton}" Margin="0,12,0,6" />
+                        <Button Content="Recargar revisión" Command="{Binding ReloadCurrentCommand}"
+                                Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}"
+                                Margin="0" FontSize="13" Padding="10,8" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

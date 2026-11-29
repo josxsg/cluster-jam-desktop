@@ -33,6 +33,7 @@
     <converters:CatalogStatusToTextConverter x:Key="CatalogStatusToText" />
     <converters:CatalogStatusToBackgroundConverter x:Key="CatalogStatusToBackground" />
     <converters:CatalogStatusToForegroundConverter x:Key="CatalogStatusToForeground" />
+    <converters:HexToBrushConverter x:Key="HexToBrush" />
 
     <!-- Base typography and inputs -->
     <Style TargetType="TextBlock">
