@@ -37,6 +37,33 @@ internal sealed class FakeCatalogClient : ICatalogClient
         get; private set;
     }
 
+    public int CreatePhotoLinksCallCount
+    {
+        get; private set;
+    }
+
+    public bool TrackPhotosBySlot
+    {
+        get; set;
+    }
+
+    public Dictionary<(Guid ProductId, int ColorId, PhotoSide Side), VersionedResource<ProductPhoto>> PhotosBySlot { get; } = [];
+
+    public Func<Guid, int, PhotoSide, PhotoLinks>? CreatePhotoLinksHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, int, PhotoSide, string, VersionedResource<ProductPhoto>>? ReplacePhotoHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, int, PhotoSide, string, VersionedResource<ProductPhoto>>? RetirePhotoHandler
+    {
+        get; set;
+    }
+
     public string? LastIfMatch
     {
         get; private set;
@@ -319,6 +346,11 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (TrackPhotosBySlot)
+        {
+            return Task.FromResult(
+                PhotosBySlot.TryGetValue((productId, colorId, side), out var slotPhoto) ? slotPhoto : null);
+        }
         return Task.FromResult(CurrentPhoto);
     }
 
@@ -333,10 +365,21 @@ internal sealed class FakeCatalogClient : ICatalogClient
     {
         CreatePhotoCallCount++;
         ThrowIfFailed();
-        CurrentPhoto = new VersionedResource<ProductPhoto>(
+        var created = new VersionedResource<ProductPhoto>(
             new ProductPhoto(PhotoId, productId, colorId, side, true),
-            "\"ph-1\"");
-        return Task.FromResult(CurrentPhoto);
+            $"\"ph-{side.ToString().ToLowerInvariant()}-1\"");
+        if (TrackPhotosBySlot)
+        {
+            PhotosBySlot[(productId, colorId, side)] = created;
+        }
+        else
+        {
+            CurrentPhoto = new VersionedResource<ProductPhoto>(
+                new ProductPhoto(PhotoId, productId, colorId, side, true),
+                "\"ph-1\"");
+            created = CurrentPhoto;
+        }
+        return Task.FromResult(created);
     }
 
     public Task<VersionedResource<ProductPhoto>> ReplacePhotoAsync(
@@ -352,10 +395,31 @@ internal sealed class FakeCatalogClient : ICatalogClient
         ReplacePhotoCallCount++;
         LastIfMatch = ifMatch;
         ThrowIfFailed();
-        CurrentPhoto = new VersionedResource<ProductPhoto>(
+        if (ReplacePhotoHandler is not null)
+        {
+            var custom = ReplacePhotoHandler(productId, colorId, side, ifMatch);
+            if (TrackPhotosBySlot)
+            {
+                PhotosBySlot[(productId, colorId, side)] = custom;
+            }
+            else
+            {
+                CurrentPhoto = custom;
+            }
+            return Task.FromResult(custom);
+        }
+        var updated = new VersionedResource<ProductPhoto>(
             new ProductPhoto(PhotoId, productId, colorId, side, true),
             $"\"ph-{ReplacePhotoCallCount + 1}\"");
-        return Task.FromResult(CurrentPhoto);
+        if (TrackPhotosBySlot)
+        {
+            PhotosBySlot[(productId, colorId, side)] = updated;
+        }
+        else
+        {
+            CurrentPhoto = updated;
+        }
+        return Task.FromResult(updated);
     }
 
     public Task<VersionedResource<ProductPhoto>> RetirePhotoAsync(
@@ -368,10 +432,31 @@ internal sealed class FakeCatalogClient : ICatalogClient
         RetirePhotoCallCount++;
         LastIfMatch = ifMatch;
         ThrowIfFailed();
-        CurrentPhoto = new VersionedResource<ProductPhoto>(
+        if (RetirePhotoHandler is not null)
+        {
+            var custom = RetirePhotoHandler(productId, colorId, side, ifMatch);
+            if (TrackPhotosBySlot)
+            {
+                PhotosBySlot[(productId, colorId, side)] = custom;
+            }
+            else
+            {
+                CurrentPhoto = custom;
+            }
+            return Task.FromResult(custom);
+        }
+        var retired = new VersionedResource<ProductPhoto>(
             new ProductPhoto(PhotoId, productId, colorId, side, false),
             "\"ph-retired\"");
-        return Task.FromResult(CurrentPhoto);
+        if (TrackPhotosBySlot)
+        {
+            PhotosBySlot[(productId, colorId, side)] = retired;
+        }
+        else
+        {
+            CurrentPhoto = retired;
+        }
+        return Task.FromResult(retired);
     }
 
     public Task<PhotoLinks> CreatePhotoLinksAsync(
@@ -380,7 +465,12 @@ internal sealed class FakeCatalogClient : ICatalogClient
         PhotoSide side,
         CancellationToken cancellationToken = default)
     {
+        CreatePhotoLinksCallCount++;
         ThrowIfFailed();
+        if (CreatePhotoLinksHandler is not null)
+        {
+            return Task.FromResult(CreatePhotoLinksHandler(productId, colorId, side));
+        }
         return Task.FromResult(new PhotoLinks(
             new Uri("https://demo.supabase.co/storage/v1/object/sign/catalog-photos/full.png?token=abc"),
             new Uri("https://demo.supabase.co/storage/v1/object/sign/catalog-photos/thumb.png?token=xyz"),
@@ -398,7 +488,21 @@ internal sealed class FakeCatalogClient : ICatalogClient
 
 internal sealed class FakeMediaDownloader : IMediaDownloader
 {
+    public static readonly byte[] MinimalValidPng = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
     public byte[] Payload { get; set; } = [0x89, 0x50, 0x4E, 0x47];
+
+    public Func<Uri, int, byte[]>? DownloadHandler
+    {
+        get; set;
+    }
+
+    public int CallCount
+    {
+        get; private set;
+    }
+
     public int LastMaxBytes
     {
         get; private set;
@@ -411,8 +515,13 @@ internal sealed class FakeMediaDownloader : IMediaDownloader
 
     public Task<byte[]> DownloadAsync(Uri uri, int maxBytes, CancellationToken cancellationToken = default)
     {
+        CallCount++;
         LastUri = uri;
         LastMaxBytes = maxBytes;
+        if (DownloadHandler is not null)
+        {
+            return Task.FromResult(DownloadHandler(uri, maxBytes));
+        }
         return Task.FromResult(Payload);
     }
 }

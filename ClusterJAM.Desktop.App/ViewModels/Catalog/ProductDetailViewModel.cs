@@ -15,13 +15,15 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         CatalogService catalog,
         CatalogReferences references,
         CatalogProduct initialProduct,
-        string? initialETag = null)
+        string? initialETag = null,
+        IPhotoInteractionService? photoInteractions = null)
     {
         _references = references;
         _product = initialProduct;
         Editor = new ProductEditorViewModel(catalog, references, initialProduct, initialETag);
         Variants = new ProductVariantsViewModel(catalog, initialProduct.Id, references);
         Inventory = new VariantInventoryViewModel(catalog, Variants);
+        Photos = new ProductPhotosViewModel(catalog, initialProduct.Id, references, Variants, photoInteractions);
 
         Editor.ProductSaved += OnProductSaved;
         Variants.InventoryRequested += OnInventoryRequested;
@@ -52,6 +54,11 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         get;
     }
 
+    public ProductPhotosViewModel Photos
+    {
+        get;
+    }
+
     public CatalogProduct Product => _product;
 
     public Guid ProductId => _product.Id;
@@ -78,6 +85,10 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
                 {
                     _ = Inventory.EnsureInitializedAsync();
                 }
+                else if (value == 3)
+                {
+                    _ = Photos.EnsureInitializedAsync();
+                }
             }
         }
     }
@@ -96,6 +107,13 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         _selectedTabIndex = 2;
         OnPropertyChanged(nameof(SelectedTabIndex));
         await Inventory.SelectVariantAsync(variant);
+    }
+
+    public async Task OpenPhotosTabAsync()
+    {
+        _selectedTabIndex = 3;
+        OnPropertyChanged(nameof(SelectedTabIndex));
+        await Photos.EnsureInitializedAsync();
     }
 
     private void OnProductSaved(object? sender, VersionedResource<CatalogProduct> saved)
@@ -123,6 +141,7 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         Editor.ProductSaved -= OnProductSaved;
         Variants.InventoryRequested -= OnInventoryRequested;
         Inventory.GoToVariantsRequested -= OnGoToVariantsRequested;
+        Photos.Dispose();
         Inventory.Dispose();
         Editor.Dispose();
         Variants.Dispose();
