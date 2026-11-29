@@ -52,6 +52,11 @@ internal sealed class FakeCatalogClient : ICatalogClient
         get; set;
     }
 
+    public Func<int, Guid?, PagedResult<CatalogProduct>>? ListProductsHandler
+    {
+        get; set;
+    }
+
     public VersionedResource<ProductPhoto>? CurrentPhoto
     {
         get; set;
@@ -82,6 +87,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (ListProductsHandler is not null)
+        {
+            return Task.FromResult(ListProductsHandler(limit, after));
+        }
         var item = new CatalogProduct(ProductId, 1, "Playera Core", "Algodón", CatalogStatus.Draft);
         return Task.FromResult(new PagedResult<CatalogProduct>([item], null));
     }

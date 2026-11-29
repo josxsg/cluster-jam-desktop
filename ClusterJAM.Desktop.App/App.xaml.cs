@@ -3,8 +3,12 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using ClusterJAM.Desktop.App.ViewModels;
+using ClusterJAM.Desktop.App.ViewModels.Catalog;
 using ClusterJAM.Desktop.Business.Authentication;
+using ClusterJAM.Desktop.Business.Catalog;
+using ClusterJAM.Desktop.Business.Common;
 using ClusterJAM.Desktop.Data.Auth;
+using ClusterJAM.Desktop.Data.Catalog;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Diagnostics;
 using ClusterJAM.Desktop.Data.Http;
@@ -37,7 +41,14 @@ public partial class App : Application
                 diagnostics: _diagnostics.Write);
             IAuthClient authClient = new AuthHttpClient(transport);
             _authentication = new AuthenticationService(authClient);
-            MainWindow = new MainWindow(new ShellViewModel(_authentication));
+
+            var authenticatedApi = new AuthenticatedApiExecutor(transport, _authentication);
+            ICatalogClient catalogClient = new CatalogHttpClient(authenticatedApi);
+            IMediaDownloader mediaDownloader = new SignedMediaHttpClient(_mediaHttpClient, _diagnostics.Write);
+            var catalogService = new CatalogService(catalogClient, mediaDownloader);
+            var catalogWorkspace = new CatalogWorkspaceViewModel(catalogService);
+
+            MainWindow = new MainWindow(new ShellViewModel(_authentication, catalogWorkspace));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

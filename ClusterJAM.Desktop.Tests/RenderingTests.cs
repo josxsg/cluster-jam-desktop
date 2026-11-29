@@ -8,8 +8,12 @@ using System.Windows.Threading;
 using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
+using ClusterJAM.Desktop.App.ViewModels.Catalog;
 using ClusterJAM.Desktop.App.Views;
+using ClusterJAM.Desktop.App.Views.Catalog;
 using ClusterJAM.Desktop.Business.Authentication;
+using ClusterJAM.Desktop.Business.Catalog;
+using ClusterJAM.Desktop.Business.Common;
 using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
@@ -27,6 +31,13 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("Administration", 820, 580)]
     public Task ShellAndAuthenticationScreensRenderWithoutBindingErrors(string screen, int width, int height) =>
         wpf.RunAsync(() => RenderAsync(screen, width, height));
+
+    [Theory]
+    [InlineData("CatalogList", 1180, 780)]
+    [InlineData("CatalogList", 820, 620)]
+    [InlineData("CatalogDetail", 1180, 780)]
+    public Task CatalogWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
+        wpf.RunAsync(() => RenderCatalogAsync(scenario, width, height));
 
     private static async Task RenderAsync(string screen, int width, int height)
     {
@@ -80,15 +91,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 }
 
                 Assert.Empty(listener.Errors);
-
-                var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(content);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                var directory = Path.Combine(AppContext.BaseDirectory, "screenshots");
-                Directory.CreateDirectory(directory);
-                using var output = File.Create(Path.Combine(directory, $"{screen}-{width}.png"));
-                encoder.Save(output);
+                SaveScreenshot(content, $"{screen}-{width}.png", width, height);
             }
             finally
             {
@@ -99,6 +102,85 @@ public sealed class RenderingTests(WpfUiFixture wpf)
         {
             source.Listeners.Remove(listener);
         }
+    }
+
+    private static async Task RenderCatalogAsync(string scenario, int width, int height)
+    {
+        using var listener = new BindingErrors();
+        var source = PresentationTraceSources.DataBindingSource;
+        source.Listeners.Add(listener);
+        source.Switch.Level = SourceLevels.Error;
+        try
+        {
+            var authFake = new FakeAuthClient();
+            var catalogFake = new FakeCatalogClient
+            {
+                ListProductsHandler = (_, _) => new PagedResult<CatalogProduct>(
+                    [
+                        new CatalogProduct(FakeCatalogClient.ProductId, 1, "Playera Core", "Algodón 100%",
+                            CatalogStatus.Published),
+                        new CatalogProduct(Guid.Parse("11111111-1111-4111-8111-111111111199"), 2, "Sudadera Studio",
+                            "Edición borrador", CatalogStatus.Draft)
+                    ],
+                    Guid.Parse("11111111-1111-4111-8111-111111111199"))
+            };
+            var catalogService = new CatalogService(catalogFake, new FakeMediaDownloader());
+            var workspace = new CatalogWorkspaceViewModel(catalogService);
+            using var shell = new ShellViewModel(new AuthenticationService(authFake), workspace);
+
+            shell.Authentication.Email = "admin@example.com";
+            shell.Authentication.Password = "Password123!";
+            await shell.Authentication.SubmitCommand.ExecuteAsync();
+            await workspace.OnActivatedAsync();
+
+            if (scenario == "CatalogDetail")
+            {
+                await workspace.OpenProductDetailAsync(workspace.Products.FilteredProducts[0].Product);
+            }
+
+            var window = new MainWindow(shell);
+            try
+            {
+                var content = (FrameworkElement)window.Content;
+                content.Measure(new Size(width, height));
+                content.Arrange(new Rect(0, 0, width, height));
+                content.UpdateLayout();
+                await Dispatcher.Yield(DispatcherPriority.Background);
+
+                Assert.NotNull(FindDescendant<AdminShellView>(content));
+                Assert.NotNull(FindDescendant<CatalogWorkspaceView>(content));
+                if (scenario == "CatalogDetail")
+                {
+                    Assert.NotNull(FindDescendant<ProductOverviewView>(content));
+                }
+                else
+                {
+                    Assert.NotNull(FindDescendant<CatalogProductsView>(content));
+                }
+                Assert.Empty(listener.Errors);
+                SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            source.Listeners.Remove(listener);
+        }
+    }
+
+    private static void SaveScreenshot(FrameworkElement content, string fileName, int width, int height)
+    {
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(content);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        var directory = Path.Combine(AppContext.BaseDirectory, "screenshots");
+        Directory.CreateDirectory(directory);
+        using var output = File.Create(Path.Combine(directory, fileName));
+        encoder.Save(output);
     }
 
     private static T? FindDescendant<T>(DependencyObject root, string? name = null) where T : FrameworkElement
