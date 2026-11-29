@@ -164,6 +164,21 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             AdminModule.Catalog => _catalogWorkspace,
             _ => _catalogWorkspace
         };
+        _ = ActivateWorkspaceSafelyAsync(ActiveWorkspace);
+    }
+
+    public Task ActivateCurrentWorkspaceAsync() => ActivateWorkspaceSafelyAsync(ActiveWorkspace);
+
+    private async Task ActivateWorkspaceSafelyAsync(IAdminWorkspace workspace)
+    {
+        try
+        {
+            await workspace.OnActivatedAsync();
+        }
+        catch (Exception error)
+        {
+            HandleError(error);
+        }
     }
 
     private async Task CheckSessionAsync()
@@ -223,6 +238,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             ClearStatus();
             SelectedModule = AdminModule.Catalog;
             ActiveWorkspace = _catalogWorkspace;
+            _ = ActivateWorkspaceSafelyAsync(_catalogWorkspace);
         }
         else if (_wasAuthenticatedAdmin && !isAdmin)
         {

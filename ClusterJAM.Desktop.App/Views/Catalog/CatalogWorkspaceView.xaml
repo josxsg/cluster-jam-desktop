@@ -1,0 +1,20 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Catalog.CatalogWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:catalogVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Catalog"
+             xmlns:catalogViews="clr-namespace:ClusterJAM.Desktop.App.Views.Catalog">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate DataType="{x:Type catalogVm:CatalogProductsViewModel}">
+                <catalogViews:CatalogProductsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type catalogVm:ProductOverviewViewModel}">
+                <catalogViews:ProductOverviewView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ContentControl Content="{Binding ActiveView}" />
+</UserControl>

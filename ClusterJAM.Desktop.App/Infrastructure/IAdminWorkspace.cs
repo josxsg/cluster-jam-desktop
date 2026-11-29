@@ -7,5 +7,7 @@ public interface IAdminWorkspace
         get;
     }
 
+    Task OnActivatedAsync() => Task.CompletedTask;
+
     void OnSessionEnded();
 }
