@@ -87,6 +87,21 @@ internal sealed class FakeCatalogClient : ICatalogClient
         get; set;
     }
 
+    public Func<Guid, InventoryBalance>? GetInventoryBalanceHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, Guid, InventoryAdjustmentInput, InventoryAdjustmentResult>? AdjustInventoryHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, int, int, VersionedHistory<InventoryMovement>>? ListInventoryMovementsHandler
+    {
+        get; set;
+    }
+
     public VersionedResource<ProductPhoto>? CurrentPhoto
     {
         get; set;
@@ -231,6 +246,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (GetInventoryBalanceHandler is not null)
+        {
+            return Task.FromResult(GetInventoryBalanceHandler(variantId));
+        }
         return Task.FromResult(new InventoryBalance(variantId, 15, 3, 12, 4));
     }
 
@@ -242,6 +261,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
     {
         LastIdempotencyKey = idempotencyKey;
         ThrowIfFailed();
+        if (AdjustInventoryHandler is not null)
+        {
+            return Task.FromResult(AdjustInventoryHandler(variantId, idempotencyKey, input));
+        }
         var movement = new InventoryMovement(
             MovementId,
             variantId,
@@ -268,6 +291,10 @@ internal sealed class FakeCatalogClient : ICatalogClient
         CancellationToken cancellationToken = default)
     {
         ThrowIfFailed();
+        if (ListInventoryMovementsHandler is not null)
+        {
+            return Task.FromResult(ListInventoryMovementsHandler(variantId, afterVersion, limit));
+        }
         var movement = new InventoryMovement(
             MovementId, variantId, 1, "ADMIN_ADJUSTMENT", 10, 0, 10, 0, 10, "Carga inicial", ActorId,
             new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));

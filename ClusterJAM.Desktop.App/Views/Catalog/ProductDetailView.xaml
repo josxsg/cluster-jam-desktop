@@ -46,6 +46,9 @@
             <TabItem Header="Variantes" Padding="14,8">
                 <catalogViews:ProductVariantsView DataContext="{Binding Variants}" Margin="0,12,0,0" />
             </TabItem>
+            <TabItem Header="Inventario" Padding="14,8">
+                <catalogViews:VariantInventoryView DataContext="{Binding Inventory}" Margin="0,12,0,0" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

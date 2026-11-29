@@ -36,7 +36,11 @@ public sealed class ProductVariantsViewModel : ObservableObject, IDisposable
         NewVariantCommand = new RelayCommand(_ => OpenCreateEditor(), () => !IsBusy);
         EditVariantCommand = new AsyncRelayCommand(OpenEditEditorAsync,
             () => !IsBusy && SelectedVariant is not null, HandleError);
+        OpenInventoryCommand = new RelayCommand(_ => RequestOpenInventory(),
+            () => !IsBusy && SelectedVariant is not null);
     }
+
+    public event EventHandler<CatalogVariantRowViewModel>? InventoryRequested;
 
     public ObservableCollection<CatalogVariantRowViewModel> Variants { get; } = [];
 
@@ -60,6 +64,11 @@ public sealed class ProductVariantsViewModel : ObservableObject, IDisposable
         get;
     }
 
+    public RelayCommand OpenInventoryCommand
+    {
+        get;
+    }
+
     public CatalogVariantRowViewModel? SelectedVariant
     {
         get => _selectedVariant;
@@ -68,6 +77,7 @@ public sealed class ProductVariantsViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _selectedVariant, value))
             {
                 EditVariantCommand.NotifyCanExecuteChanged();
+                OpenInventoryCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -316,12 +326,21 @@ public sealed class ProductVariantsViewModel : ObservableObject, IDisposable
         };
     }
 
+    private void RequestOpenInventory()
+    {
+        if (SelectedVariant is { } selected)
+        {
+            InventoryRequested?.Invoke(this, selected);
+        }
+    }
+
     private void NotifyCommands()
     {
         ReloadCommand.NotifyCanExecuteChanged();
         LoadMoreCommand.NotifyCanExecuteChanged();
         NewVariantCommand.NotifyCanExecuteChanged();
         EditVariantCommand.NotifyCanExecuteChanged();
+        OpenInventoryCommand.NotifyCanExecuteChanged();
     }
 
     private void DisposeActiveEditor()

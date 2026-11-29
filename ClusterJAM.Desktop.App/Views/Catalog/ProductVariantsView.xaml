@@ -24,6 +24,7 @@
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="12,8" />
+                <Button Content="Ver inventario" Command="{Binding OpenInventoryCommand}" Margin="0,0,8,0" Padding="12,8" />
                 <Button Content="Editar seleccionada" Command="{Binding EditVariantCommand}" Margin="0,0,8,0" Padding="12,8" />
                 <Button Content="Nueva variante" Command="{Binding NewVariantCommand}"
                         Style="{StaticResource PrimaryButton}" Margin="0" Padding="12,8" />
