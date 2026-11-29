@@ -37,4 +37,6 @@ public sealed class CatalogVariantRowViewModel(
     public string Currency => Variant.Currency;
 
     public CatalogStatus Status => Variant.Status;
+
+    public string DisplayLabel => $"{Sku} · {SizeCode} · {ColorName}";
 }

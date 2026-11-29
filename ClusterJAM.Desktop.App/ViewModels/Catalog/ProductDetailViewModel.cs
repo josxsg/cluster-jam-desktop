@@ -21,7 +21,11 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         _product = initialProduct;
         Editor = new ProductEditorViewModel(catalog, references, initialProduct, initialETag);
         Variants = new ProductVariantsViewModel(catalog, initialProduct.Id, references);
+        Inventory = new VariantInventoryViewModel(catalog, Variants);
+
         Editor.ProductSaved += OnProductSaved;
+        Variants.InventoryRequested += OnInventoryRequested;
+        Inventory.GoToVariantsRequested += OnGoToVariantsRequested;
         BackCommand = new RelayCommand(_ => BackRequested?.Invoke(this, EventArgs.Empty));
     }
 
@@ -43,6 +47,11 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         get;
     }
 
+    public VariantInventoryViewModel Inventory
+    {
+        get;
+    }
+
     public CatalogProduct Product => _product;
 
     public Guid ProductId => _product.Id;
@@ -59,9 +68,16 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         get => _selectedTabIndex;
         set
         {
-            if (SetProperty(ref _selectedTabIndex, value) && value == 1)
+            if (SetProperty(ref _selectedTabIndex, value))
             {
-                _ = Variants.EnsureLoadedAsync();
+                if (value == 1)
+                {
+                    _ = Variants.EnsureLoadedAsync();
+                }
+                else if (value == 2)
+                {
+                    _ = Inventory.EnsureInitializedAsync();
+                }
             }
         }
     }
@@ -75,6 +91,13 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         await Variants.EnsureLoadedAsync();
     }
 
+    public async Task OpenVariantInventoryAsync(CatalogVariantRowViewModel variant)
+    {
+        _selectedTabIndex = 2;
+        OnPropertyChanged(nameof(SelectedTabIndex));
+        await Inventory.SelectVariantAsync(variant);
+    }
+
     private void OnProductSaved(object? sender, VersionedResource<CatalogProduct> saved)
     {
         _product = saved.Value;
@@ -85,6 +108,11 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         ProductUpdated?.Invoke(this, saved.Value);
     }
 
+    private async void OnInventoryRequested(object? sender, CatalogVariantRowViewModel variant) =>
+        await OpenVariantInventoryAsync(variant);
+
+    private void OnGoToVariantsRequested(object? sender, EventArgs args) => SelectedTabIndex = 1;
+
     public void Dispose()
     {
         if (_disposed)
@@ -93,6 +121,9 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         }
         _disposed = true;
         Editor.ProductSaved -= OnProductSaved;
+        Variants.InventoryRequested -= OnInventoryRequested;
+        Inventory.GoToVariantsRequested -= OnGoToVariantsRequested;
+        Inventory.Dispose();
         Editor.Dispose();
         Variants.Dispose();
     }

@@ -39,6 +39,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("CatalogDetailEditor", 1180, 780)]
     [InlineData("CatalogDetailVariants", 1180, 780)]
     [InlineData("CatalogDetailVariants", 820, 620)]
+    [InlineData("CatalogDetailInventory", 1180, 780)]
+    [InlineData("CatalogDetailInventory", 820, 620)]
     public Task CatalogWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
         wpf.RunAsync(() => RenderCatalogAsync(scenario, width, height));
 
@@ -140,7 +142,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             {
                 await workspace.OpenCreateProductAsync();
             }
-            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants")
+            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants" or "CatalogDetailInventory")
             {
                 await workspace.OpenProductDetailAsync(workspace.Products.FilteredProducts[0].Product);
                 if (scenario == "CatalogDetailVariants" && workspace.ActiveView is ProductDetailViewModel detail)
@@ -149,6 +151,10 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                     await detail.Variants.EnsureLoadedAsync();
                     detail.Variants.SelectedVariant = detail.Variants.Variants[0];
                     await detail.Variants.OpenEditEditorAsync();
+                }
+                else if (scenario == "CatalogDetailInventory" && workspace.ActiveView is ProductDetailViewModel invDetail)
+                {
+                    await invDetail.OpenVariantInventoryAsync(invDetail.Variants.Variants[0]);
                 }
             }
 
@@ -178,6 +184,10 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                     case "CatalogDetailVariants":
                         Assert.NotNull(FindDescendant<ProductDetailView>(content));
                         Assert.NotNull(FindDescendant<ProductVariantsView>(content));
+                        break;
+                    case "CatalogDetailInventory":
+                        Assert.NotNull(FindDescendant<ProductDetailView>(content));
+                        Assert.NotNull(FindDescendant<VariantInventoryView>(content));
                         break;
                 }
                 Assert.Empty(listener.Errors);
