@@ -1,0 +1,154 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Catalog.ProductPhotosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:catalogVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Catalog">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate x:Key="PhotoSlotCardTemplate" DataType="{x:Type catalogVm:PhotoSlotViewModel}">
+                <Border Style="{StaticResource CardBorder}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <!-- Slot header and state badge -->
+                        <DockPanel LastChildFill="False" Margin="0,0,0,4">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding SideTitle}" FontSize="16"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border DockPanel.Dock="Right" Style="{StaticResource StatusBadgeBorder}"
+                                    Background="{Binding StateBadgeBackground}">
+                                <TextBlock Text="{Binding StateBadgeText}" Foreground="{Binding StateBadgeForeground}"
+                                           FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </DockPanel>
+
+                        <TextBlock Text="{Binding RevisionLabel}" Foreground="{StaticResource TextMutedBrush}"
+                                   FontSize="11" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}"
+                                     AutomationProperties.Name="Procesando fotografía" />
+
+                        <!-- Stale 412/428 conflict banner -->
+                        <Border Background="{StaticResource ErrorSurfaceBrush}"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="10" Margin="0,0,0,8"
+                                Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="Recargar slot" Command="{Binding ReloadCommand}"
+                                        Margin="10,0,0,0" Padding="10,6" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                                           FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </DockPanel>
+                        </Border>
+
+                        <!-- General error banner -->
+                        <Border Background="{StaticResource ErrorSurfaceBrush}"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="10" Margin="0,0,0,8"
+                                Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
+                            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                                       FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+
+                        <!-- Success banner -->
+                        <Border Background="{StaticResource BrandAccentSoftBrush}"
+                                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="10" Margin="0,0,0,8"
+                                Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                            <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
+                                       FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+
+                        <!-- Preview viewport -->
+                        <Border Height="240" Background="{StaticResource SurfaceBackgroundBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4"
+                                Margin="0,4,0,14">
+                            <Grid>
+                                <Image Source="{Binding ThumbnailImage}" Stretch="Uniform" Margin="8"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       Visibility="{Binding HasThumbnail, Converter={StaticResource VisibleWhenTrue}}" />
+                                <TextBlock Text="{Binding PlaceholderText}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"
+                                           TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Margin="16"
+                                           Visibility="{Binding HasThumbnail, Converter={StaticResource VisibleWhenFalse}}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Actions -->
+                        <WrapPanel Orientation="Horizontal">
+                            <Button Content="{Binding UploadButtonLabel}" Command="{Binding UploadCommand}"
+                                    Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Padding="14,9"
+                                    FontSize="13" />
+                            <Button Content="Ver imagen completa" Command="{Binding ViewFullImageCommand}"
+                                    Margin="0,0,8,8" Padding="12,9" FontSize="13" />
+                            <Button Content="Retirar foto" Command="{Binding RetireCommand}"
+                                    Style="{StaticResource DangerButton}" Margin="0,0,8,8" Padding="12,9"
+                                    FontSize="13" />
+                            <Button Content="Recargar" Command="{Binding ReloadCommand}"
+                                    Margin="0,0,0,8" Padding="12,9" FontSize="13" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Color selector and upload constraints -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="16" Margin="0,0,0,14">
+            <StackPanel>
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="Recargar fotos" Command="{Binding ReloadAllCommand}"
+                            Margin="14,18,0,0" Padding="12,8" FontSize="13" VerticalAlignment="Top" />
+                    <StackPanel>
+                        <Label Content="Color del producto" Target="{Binding ElementName=PhotoColorCombo}"
+                               Padding="0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <ComboBox x:Name="PhotoColorCombo"
+                                  ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedColor}"
+                                  Margin="0,4,0,0"
+                                  AutomationProperties.Name="Seleccionar color para fotografías">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type catalogVm:PhotoColorOption}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="14" Height="14" CornerRadius="7" Margin="0,0,8,0"
+                                                Background="{Binding Hex, Converter={StaticResource HexToBrush}}"
+                                                BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1"
+                                                VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DisplayLabel}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Text="Requisitos: PNG o JPEG · máx. 10 MB · máx. 8192 px por lado · máx. 16 MP. Las URLs firmadas expiran a los 60 s y se renuevan automáticamente al abrir la vista completa."
+                           Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,8,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- Front & Back photo slots -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ContentControl Grid.Column="0" Content="{Binding FrontSlot}"
+                                ContentTemplate="{StaticResource PhotoSlotCardTemplate}" />
+                <ContentControl Grid.Column="2" Content="{Binding BackSlot}"
+                                ContentTemplate="{StaticResource PhotoSlotCardTemplate}" />
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -7,14 +7,16 @@ namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
 public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspace, IDisposable
 {
     private readonly CatalogService _catalog;
+    private readonly IPhotoInteractionService? _photoInteractions;
     private object _activeView;
     private ProductDetailViewModel? _activeDetail;
     private ProductEditorViewModel? _activeCreator;
     private bool _disposed;
 
-    public CatalogWorkspaceViewModel(CatalogService catalog)
+    public CatalogWorkspaceViewModel(CatalogService catalog, IPhotoInteractionService? photoInteractions = null)
     {
         _catalog = catalog;
+        _photoInteractions = photoInteractions;
         Products = new CatalogProductsViewModel(catalog);
         Products.ProductDetailRequested += OnProductDetailRequested;
         Products.CreateProductRequested += OnCreateProductRequested;
@@ -52,7 +54,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
     {
         var references = Products.References ?? await _catalog.GetReferencesAsync();
         DisposeSecondaryViews();
-        var detail = new ProductDetailViewModel(_catalog, references, product, initialETag);
+        var detail = new ProductDetailViewModel(_catalog, references, product, initialETag, _photoInteractions);
         if (!string.IsNullOrWhiteSpace(initialSuccessMessage))
         {
             detail.Editor.ShowSuccess(initialSuccessMessage);

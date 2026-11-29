@@ -41,6 +41,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("CatalogDetailVariants", 820, 620)]
     [InlineData("CatalogDetailInventory", 1180, 780)]
     [InlineData("CatalogDetailInventory", 820, 620)]
+    [InlineData("CatalogDetailPhotos", 1180, 780)]
+    [InlineData("CatalogDetailPhotos", 820, 620)]
     public Task CatalogWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
         wpf.RunAsync(() => RenderCatalogAsync(scenario, width, height));
 
@@ -120,6 +122,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             var authFake = new FakeAuthClient();
             var catalogFake = new FakeCatalogClient
             {
+                TrackPhotosBySlot = true,
                 ListProductsHandler = (_, _) => new PagedResult<CatalogProduct>(
                     [
                         new CatalogProduct(FakeCatalogClient.ProductId, 1, "Playera Core", "Algodón 100%",
@@ -129,7 +132,12 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                     ],
                     Guid.Parse("11111111-1111-4111-8111-111111111199"))
             };
-            var catalogService = new CatalogService(catalogFake, new FakeMediaDownloader());
+            catalogFake.PhotosBySlot[(FakeCatalogClient.ProductId, 1, PhotoSide.Front)] = new VersionedResource<ProductPhoto>(
+                new ProductPhoto(FakeCatalogClient.PhotoId, FakeCatalogClient.ProductId, 1, PhotoSide.Front, true),
+                "\"ph-front-1\"");
+            var catalogService = new CatalogService(
+                catalogFake,
+                new FakeMediaDownloader { Payload = FakeMediaDownloader.MinimalValidPng });
             var workspace = new CatalogWorkspaceViewModel(catalogService);
             using var shell = new ShellViewModel(new AuthenticationService(authFake), workspace);
 
@@ -142,7 +150,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             {
                 await workspace.OpenCreateProductAsync();
             }
-            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants" or "CatalogDetailInventory")
+            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants" or "CatalogDetailInventory" or "CatalogDetailPhotos")
             {
                 await workspace.OpenProductDetailAsync(workspace.Products.FilteredProducts[0].Product);
                 if (scenario == "CatalogDetailVariants" && workspace.ActiveView is ProductDetailViewModel detail)
@@ -155,6 +163,10 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 else if (scenario == "CatalogDetailInventory" && workspace.ActiveView is ProductDetailViewModel invDetail)
                 {
                     await invDetail.OpenVariantInventoryAsync(invDetail.Variants.Variants[0]);
+                }
+                else if (scenario == "CatalogDetailPhotos" && workspace.ActiveView is ProductDetailViewModel photoDetail)
+                {
+                    await photoDetail.OpenPhotosTabAsync();
                 }
             }
 
@@ -188,6 +200,10 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                     case "CatalogDetailInventory":
                         Assert.NotNull(FindDescendant<ProductDetailView>(content));
                         Assert.NotNull(FindDescendant<VariantInventoryView>(content));
+                        break;
+                    case "CatalogDetailPhotos":
+                        Assert.NotNull(FindDescendant<ProductDetailView>(content));
+                        Assert.NotNull(FindDescendant<ProductPhotosView>(content));
                         break;
                 }
                 Assert.Empty(listener.Errors);
