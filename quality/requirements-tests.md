@@ -1,16 +1,18 @@
 # Desktop requirement and operation coverage
 
-Baseline: source commit `6488486`, 155 passing xUnit cases. This matrix describes
-the implemented administration client, not future Orders/Payments/Personalization
-screens or backend guarantees. A simulated transport does not replace integrated
-acceptance against the real services.
+Baseline updated on `feat/desktop/orders-read` (197 passing xUnit cases). This matrix
+describes the implemented administration client, not yet-unimplemented Orders
+manufacturing/fulfillment actions, Personalization or Reports/Dashboard screens, or
+backend guarantees. A simulated transport does not replace integrated acceptance
+against the real services.
 
-The inventory below counts the six operations of `IAuthClient` and the 24
-operations of `ICatalogClient`, with one row per operation. Twenty-four of these
-30 operations have automated HTTP contract coverage (80%). The six new color/type
-operations remain pending in this matrix. This operation measure complements the
-functional flow evidence below; it is separate from Coverlet line coverage and
-does not claim that every UI interaction or error path is covered.
+The inventory below counts the six operations of `IAuthClient`, the 24 operations of
+`ICatalogClient`, and the two read operations of `IOrdersClient`, with one row per
+operation. Twenty-six of these 32 operations have automated HTTP contract coverage
+(81.25%). The six catalog color/type operations remain pending in this matrix and are
+scheduled for closure in `test/desktop/admin-acceptance`. This operation measure
+complements the functional flow evidence below; it is separate from Coverlet line
+coverage and does not claim that every UI interaction or error path is covered.
 
 | Requirement | Client operation | Automated evidence |
 | --- | --- | --- |
@@ -44,6 +46,8 @@ does not claim that every UI interaction or error path is covered.
 | RF28 | Read garment type | Pending automated contract and editor-flow evidence |
 | RF28 | Create garment type | Pending automated contract and editor-flow evidence |
 | RF28 | Edit garment type | Pending automated contract and editor-flow evidence |
+| RF27 | List orders (`status`, `page`, `size`) | OrdersContractTests; OrdersServiceTests; OrdersViewModelsTests |
+| RF27 | Read order detail (`ETag`, snapshot, delivery, lines) | OrdersContractTests; OrdersServiceTests; OrdersViewModelsTests |
 
 Critical implemented flows have additional behavioral evidence:
 
@@ -56,6 +60,7 @@ Critical implemented flows have additional behavioral evidence:
 | Photos, limits and signed links | LocalValidationBlocksInvalidFormatOversizeAndExcessiveDimensionsWithoutHttpCalls and ViewFullImageRefreshesExpiringSignedLinksAndRetriesOnceOn403. |
 | TLS and sanitized diagnostics | TlsTrustTests, SharedTransportTests and DiagnosticsTests. |
 | WPF input and rendering | PasswordInputTests and RenderingTests run on an STA Dispatcher; contract snapshots do not prove rendering. |
+| Orders read, pagination, cancellation and logout isolation | OrdersViewModelsTests, OrdersContractTests and ShellAndValidationTests verify status filtering, indexed pagination, stale-response rejection, in-flight cancellation on logout without late repopulation, and STA rendering of pickup/shipping order details without binding errors. Manufacturing downloads and fulfillment mutations remain pending for subsequent increments. |
 
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.

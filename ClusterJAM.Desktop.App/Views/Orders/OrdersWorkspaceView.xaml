@@ -1,0 +1,20 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Orders.OrdersWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ordersVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Orders"
+             xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate DataType="{x:Type ordersVm:OrdersListViewModel}">
+                <ordersViews:OrdersListView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type ordersVm:OrderDetailViewModel}">
+                <ordersViews:OrderDetailView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ContentControl Content="{Binding ActiveView}" />
+</UserControl>

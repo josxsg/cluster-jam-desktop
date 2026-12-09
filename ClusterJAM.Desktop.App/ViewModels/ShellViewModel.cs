@@ -8,6 +8,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly AuthenticationService _authentication;
     private readonly IAdminWorkspace _catalogWorkspace;
+    private readonly IAdminWorkspace? _ordersWorkspace;
     private readonly CancellationTokenSource _lifetime = new();
     private AdminModule _selectedModule = AdminModule.Catalog;
     private IAdminWorkspace _activeWorkspace;
@@ -17,10 +18,14 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     private bool _wasAuthenticatedAdmin;
     private bool _disposed;
 
-    public ShellViewModel(AuthenticationService authentication, IAdminWorkspace? catalogWorkspace = null)
+    public ShellViewModel(
+        AuthenticationService authentication,
+        IAdminWorkspace? catalogWorkspace = null,
+        IAdminWorkspace? ordersWorkspace = null)
     {
         _authentication = authentication;
         _catalogWorkspace = catalogWorkspace ?? new CatalogModulePlaceholderViewModel();
+        _ordersWorkspace = ordersWorkspace;
         _activeWorkspace = _catalogWorkspace;
         _wasAuthenticatedAdmin = _authentication.HasActiveSession;
         Authentication = new AuthenticationViewModel(authentication);
@@ -70,11 +75,16 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _selectedModule, value))
             {
                 OnPropertyChanged(nameof(CatalogNavTag));
+                OnPropertyChanged(nameof(OrdersNavTag));
             }
         }
     }
 
     public string CatalogNavTag => SelectedModule == AdminModule.Catalog ? "Active" : "";
+
+    public string OrdersNavTag => SelectedModule == AdminModule.Orders ? "Active" : "";
+
+    public bool HasOrdersModule => _ordersWorkspace is not null;
 
     public IAdminWorkspace ActiveWorkspace
     {
@@ -158,9 +168,14 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         {
             return;
         }
+        if (module == AdminModule.Orders && _ordersWorkspace is null)
+        {
+            return;
+        }
         SelectedModule = module;
         ActiveWorkspace = module switch
         {
+            AdminModule.Orders when _ordersWorkspace is not null => _ordersWorkspace,
             AdminModule.Catalog => _catalogWorkspace,
             _ => _catalogWorkspace
         };
@@ -244,6 +259,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         {
             ClearStatus();
             _catalogWorkspace.OnSessionEnded();
+            _ordersWorkspace?.OnSessionEnded();
             if (_authentication.LastEndReason == SessionEndReason.IdleTimeout)
             {
                 Authentication.ShowNotice(
@@ -312,6 +328,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         if (_catalogWorkspace is IDisposable disposableWorkspace)
         {
             disposableWorkspace.Dispose();
+        }
+        if (_ordersWorkspace is IDisposable disposableOrdersWorkspace)
+        {
+            disposableOrdersWorkspace.Dispose();
         }
     }
 }
