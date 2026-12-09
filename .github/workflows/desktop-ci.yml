@@ -1,20 +1,166 @@
-name: Desktop
+name: Desktop CI
 
 on:
-  push:
-  pull_request:
+    pull_request:
+        branches: [main]
+    push:
+        branches: [main]
+    workflow_dispatch:
+    workflow_call:
+        inputs:
+            version:
+                type: string
+                default: ''
+        secrets:
+            SONAR_TOKEN:
+                required: false
+        outputs:
+            installer_artifact:
+                value: ${{ jobs.package.outputs.artifact }}
+
+permissions:
+    contents: read
+
+concurrency:
+    group: desktop-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
+    PACKAGE_VERSION: ${{ inputs.version || format('0.1.0-ci.{0}.{1}', github.run_number, github.run_attempt) }}
 
 jobs:
-  desktop:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: |
-            10.0.x
-            11.0.100
-      - run: dotnet restore ClusterJAM.Desktop.slnx
-      - run: dotnet format ClusterJAM.Desktop.slnx --verify-no-changes --no-restore
-      - run: dotnet build ClusterJAM.Desktop.slnx --configuration Release --no-restore --warnaserror
-      - run: dotnet test ClusterJAM.Desktop.slnx --configuration Release --no-build --no-restore
+    build:
+        name: Build, format, tests and coverage
+        runs-on: windows-2025
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+              with:
+                  global-json-file: global.json
+                  dotnet-version: '10.0.x'
+            - name: Restore
+              run: dotnet restore ClusterJAM.Desktop.slnx
+            - name: Verify coverage gate behavior
+              run: ./tools/ci/Test-CiScripts.ps1
+            - name: Verify formatting
+              run: dotnet format ClusterJAM.Desktop.slnx --verify-no-changes --no-restore
+            - name: Build with warnings as errors
+              run: dotnet build ClusterJAM.Desktop.slnx -c Release --no-restore --warnaserror
+            - name: Test with coverage
+              run: dotnet test ClusterJAM.Desktop.Tests -c Release --no-build --no-restore --settings coverage.runsettings --collect "XPlat Code Coverage" --logger "trx;LogFileName=desktop.trx" --results-directory artifacts/test-results
+            - name: Enforce overall line coverage
+              run: |
+                  $report = ./tools/ci/Get-CoverageReport.ps1 -ResultsDirectory artifacts/test-results
+                  ./tools/ci/Test-Coverage.ps1 -ReportPath $report -Minimum 70
+            - name: Fork analysis notice
+              if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+              run: Write-Output 'Sonar is explicitly skipped for forks; no secrets are exposed. Build, coverage and installer validation still run.'
+            - name: Upload test and coverage evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: desktop-tests-${{ github.run_id }}-${{ github.run_attempt }}
+                  retention-days: 14
+                  path: |
+                      artifacts/test-results/**/*.trx
+                      artifacts/test-results/**/coverage.*.xml
+                      artifacts/coverage/
+
+    sonar:
+        name: SonarQube Cloud and Quality Gate
+        needs: build
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        runs-on: windows-2025
+        timeout-minutes: 20
+        env:
+            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+            SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+            SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        steps:
+            - name: Require the dedicated desktop project
+              run: |
+                  if (!$env:SONAR_TOKEN -or !$env:SONAR_ORGANIZATION -or !$env:SONAR_PROJECT_KEY) {
+                      throw 'Configure SONAR_TOKEN, SONAR_ORGANIZATION and SONAR_PROJECT_KEY for the dedicated desktop project.'
+                  }
+                  if ($env:SONAR_PROJECT_KEY -notmatch '(^|[_-])cluster-jam-desktop$') {
+                      throw 'The desktop project key must not reuse a backend service project.'
+                  }
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+              with:
+                  global-json-file: global.json
+                  dotnet-version: '10.0.x'
+            - name: Restore scanner and solution
+              run: |
+                  dotnet tool restore
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  dotnet restore ClusterJAM.Desktop.slnx
+            - name: Begin .NET analysis
+              run: >-
+                  dotnet sonarscanner begin
+                  /k:"$env:SONAR_PROJECT_KEY" /o:"$env:SONAR_ORGANIZATION"
+                  /d:sonar.host.url=https://sonarcloud.io
+                  /d:sonar.token="$env:SONAR_TOKEN"
+                  /d:sonar.scanner.scanAll=false
+                  /d:sonar.cs.opencover.reportsPaths=artifacts/sonar-coverage/coverage.opencover.xml
+                  /d:sonar.cs.vstest.reportsPaths=artifacts/sonar-results/**/*.trx
+                  /d:sonar.qualitygate.wait=true /d:sonar.qualitygate.timeout=300
+            - name: Build within scanner hooks
+              run: dotnet build ClusterJAM.Desktop.slnx -c Release --no-restore --no-incremental --disable-build-servers
+            - name: Generate coverage within analysis
+              run: dotnet test ClusterJAM.Desktop.Tests -c Release --no-build --no-restore --settings coverage.runsettings --collect "XPlat Code Coverage" --logger "trx;LogFileName=desktop.trx" --results-directory artifacts/sonar-results
+            - name: Verify coverage before uploading analysis
+              run: |
+                  $report = ./tools/ci/Get-CoverageReport.ps1 -ResultsDirectory artifacts/sonar-results
+                  $openCover = ./tools/ci/Get-CoverageReport.ps1 -ResultsDirectory artifacts/sonar-results -Format opencover
+                  ./tools/ci/Test-Coverage.ps1 -ReportPath $report -OutputDirectory artifacts/sonar-coverage -Minimum 70
+                  Copy-Item -LiteralPath $openCover -Destination artifacts/sonar-coverage/coverage.opencover.xml
+            - name: End analysis and wait for Quality Gate
+              run: dotnet sonarscanner end /d:sonar.token="$env:SONAR_TOKEN"
+
+    package:
+        name: Build and validate Windows installer
+        needs: build
+        runs-on: windows-2025
+        timeout-minutes: 25
+        outputs:
+            artifact: ${{ steps.artifact.outputs.name }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+              with:
+                  global-json-file: global.json
+                  dotnet-version: '10.0.x'
+            - name: Install pinned compiler
+              run: ./tools/ci/Install-InnoSetup.ps1
+            - name: Build baseline and candidate installers
+              run: |
+                  $compiler = (Resolve-Path artifacts/tools/inno-7.1.1/ISCC.exe).Path
+                  ./tools/ci/Build-Installer.ps1 -Version '0.0.0-smoke' -Commit $env:GITHUB_SHA -CompilerPath $compiler -OutputDirectory artifacts/baseline
+                  ./tools/ci/Build-Installer.ps1 -Version $env:PACKAGE_VERSION -Commit $env:GITHUB_SHA -CompilerPath $compiler
+            - name: Validate install, upgrade, WPF startup and uninstall
+              run: |
+                  $baseline = (Get-ChildItem artifacts/baseline/installer -Filter *.exe).FullName
+                  $candidate = (Get-ChildItem artifacts/package/installer -Filter *.exe).FullName
+                  ./tools/ci/Test-Installer.ps1 -BaselineInstallerPath $baseline -InstallerPath $candidate
+            - name: Name immutable installer artifact
+              id: artifact
+              run: '"name=desktop-installer-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT'
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ${{ steps.artifact.outputs.name }}
+                  retention-days: 14
+                  if-no-files-found: error
+                  path: |
+                      artifacts/package/installer/
+                      artifacts/installer-smoke/result.txt
