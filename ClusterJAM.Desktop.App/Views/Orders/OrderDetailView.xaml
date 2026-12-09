@@ -179,10 +179,19 @@
                 <!-- Order lines card -->
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
-                        <TextBlock Text="Artículos del pedido" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                        <DockPanel Margin="0,0,0,12" LastChildFill="False">
+                            <TextBlock Text="Artículos del pedido" FontSize="15" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" DockPanel.Dock="Left" />
+                            <Button Content="Ver archivos de fabricación"
+                                    Command="{Binding OpenManufacturingCommand}"
+                                    Style="{StaticResource PrimaryButton}"
+                                    DockPanel.Dock="Right" Padding="14,8" Margin="0" FontSize="13" />
+                        </DockPanel>
                         <DataGrid x:Name="OrderLinesGrid"
                                   Style="{StaticResource AdminDataGrid}"
                                   ItemsSource="{Binding Lines}"
+                                  SelectedItem="{Binding SelectedLine}"
+                                  MouseDoubleClick="OnOrderLineDoubleClick"
                                   RowHeight="52"
                                   AutomationProperties.Name="Líneas del pedido">
                             <DataGrid.Columns>

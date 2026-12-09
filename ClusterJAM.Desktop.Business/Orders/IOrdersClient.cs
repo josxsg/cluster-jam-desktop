@@ -13,4 +13,15 @@ public interface IOrdersClient
     Task<VersionedResource<OrderDetail>> GetOrderAsync(
         Guid orderId,
         CancellationToken cancellationToken = default);
+
+    Task<OrderManufacturing> GetLineManufacturingAsync(
+        Guid orderId,
+        Guid lineId,
+        CancellationToken cancellationToken = default);
+
+    Task<OrderArtifactDownload> GetArtifactDownloadAsync(
+        Guid orderId,
+        Guid lineId,
+        Guid artifactId,
+        CancellationToken cancellationToken = default);
 }

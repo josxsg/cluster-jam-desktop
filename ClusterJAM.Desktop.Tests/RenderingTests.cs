@@ -55,6 +55,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("OrdersDetailPickup", 1180, 780)]
     [InlineData("OrdersDetailShipping", 1180, 780)]
     [InlineData("OrdersDetailShipping", 820, 620)]
+    [InlineData("OrdersManufacturing", 1180, 780)]
+    [InlineData("OrdersManufacturing", 820, 620)]
     public Task OrdersWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
         wpf.RunAsync(() => RenderOrdersAsync(scenario, width, height));
 
@@ -259,7 +261,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                         : FakeOrdersClient.CreateSamplePickupDetail(orderId),
                     "\"order-v6\""))
             };
-            var ordersWorkspace = new OrdersWorkspaceViewModel(new OrdersService(ordersFake));
+            var ordersWorkspace = new OrdersWorkspaceViewModel(
+                new OrdersService(ordersFake, new FakeMediaDownloader { Payload = FakeMediaDownloader.MinimalValidPng }));
             using var shell = new ShellViewModel(new AuthenticationService(authFake), null, ordersWorkspace);
 
             shell.Authentication.Email = "admin@example.com";
@@ -268,9 +271,14 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             shell.SelectModuleCommand.Execute("Orders");
             await ordersWorkspace.OnActivatedAsync();
 
-            if (scenario is "OrdersDetailPickup" or "OrdersDetailShipping")
+            if (scenario is "OrdersDetailPickup" or "OrdersDetailShipping" or "OrdersManufacturing")
             {
                 await ordersWorkspace.OpenOrderDetailAsync(ordersWorkspace.List.Orders[0].Order);
+                if (scenario == "OrdersManufacturing" && ordersWorkspace.ActiveView is OrderDetailViewModel detailVm
+                    && detailVm.Order is not null && detailVm.Lines.Count > 0)
+                {
+                    await ordersWorkspace.OpenLineManufacturingAsync(detailVm.Order, detailVm.Lines[0].Line);
+                }
             }
 
             var window = new MainWindow(shell);
@@ -287,6 +295,10 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 if (scenario == "OrdersList")
                 {
                     Assert.NotNull(FindDescendant<OrdersListView>(content));
+                }
+                else if (scenario == "OrdersManufacturing")
+                {
+                    Assert.NotNull(FindDescendant<OrderLineManufacturingView>(content));
                 }
                 else
                 {

@@ -11,9 +11,15 @@ internal sealed class FakeOrdersClient : IOrdersClient
     public static readonly Guid ProductId = Guid.Parse("11111111-1111-4111-8111-111111111111");
     public static readonly Guid VariantId = Guid.Parse("22222222-2222-4222-8222-222222222222");
     public static readonly Guid AddressId = Guid.Parse("dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+    public static readonly Guid DesignId = Guid.Parse("99999999-9999-4999-8999-999999999992");
+    public static readonly Guid OriginalArtifactId = Guid.Parse("12121212-1212-4121-8121-121212121212");
+    public static readonly Guid PreviewArtifactId = Guid.Parse("34343434-3434-4343-8343-343434343434");
+    public static readonly Guid ApplicationId = Guid.Parse("56565656-5656-4565-8565-565656565656");
 
     public List<(string? Status, int Page, int Size)> ListCalls { get; } = [];
     public List<Guid> DetailCalls { get; } = [];
+    public List<(Guid OrderId, Guid LineId)> ManufacturingCalls { get; } = [];
+    public List<(Guid OrderId, Guid LineId, Guid ArtifactId)> DownloadLinkCalls { get; } = [];
 
     public Func<string?, int, int, CancellationToken, Task<IndexedPage<OrderSummary>>>? ListOrdersAsyncHandler
     {
@@ -21,6 +27,16 @@ internal sealed class FakeOrdersClient : IOrdersClient
     }
 
     public Func<Guid, CancellationToken, Task<VersionedResource<OrderDetail>>>? GetOrderAsyncHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, Guid, CancellationToken, Task<OrderManufacturing>>? GetLineManufacturingAsyncHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, Guid, Guid, CancellationToken, Task<OrderArtifactDownload>>? GetArtifactDownloadAsyncHandler
     {
         get; set;
     }
@@ -58,6 +74,80 @@ internal sealed class FakeOrdersClient : IOrdersClient
             CreateSamplePickupDetail(orderId),
             "\"order-v3\""));
     }
+
+    public Task<OrderManufacturing> GetLineManufacturingAsync(
+        Guid orderId,
+        Guid lineId,
+        CancellationToken cancellationToken = default)
+    {
+        ManufacturingCalls.Add((orderId, lineId));
+        if (GetLineManufacturingAsyncHandler is not null)
+        {
+            return GetLineManufacturingAsyncHandler(orderId, lineId, cancellationToken);
+        }
+
+        return Task.FromResult(CreateSampleManufacturing(orderId, lineId));
+    }
+
+    public Task<OrderArtifactDownload> GetArtifactDownloadAsync(
+        Guid orderId,
+        Guid lineId,
+        Guid artifactId,
+        CancellationToken cancellationToken = default)
+    {
+        DownloadLinkCalls.Add((orderId, lineId, artifactId));
+        if (GetArtifactDownloadAsyncHandler is not null)
+        {
+            return GetArtifactDownloadAsyncHandler(orderId, lineId, artifactId, cancellationToken);
+        }
+
+        return Task.FromResult(CreateSampleArtifactDownload(artifactId));
+    }
+
+    public static OrderManufacturing CreateSampleManufacturing(Guid? orderId = null, Guid? lineId = null) =>
+        new(
+            orderId ?? OrderId,
+            lineId ?? LineId,
+            DesignId,
+            2,
+            "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+            [
+                new OrderArtifactPreview(
+                    PreviewArtifactId,
+                    ManufacturingFace.Front,
+                    "image/png",
+                    245_000,
+                    1200,
+                    1400)
+            ],
+            [
+                new OrderArtifactOriginal(
+                    OriginalArtifactId,
+                    "image/png",
+                    2_150_000,
+                    1800,
+                    1800)
+            ],
+            [
+                new OrderManufacturingApplication(
+                    ApplicationId,
+                    ManufacturingFace.Front,
+                    "pecho-centro",
+                    80.5m,
+                    100m,
+                    200m,
+                    200m,
+                    OriginalArtifactId)
+            ]);
+
+    public static OrderArtifactDownload CreateSampleArtifactDownload(
+        Guid? artifactId = null,
+        DateTimeOffset? expiresAt = null,
+        string url = "https://storage.clusterjam.example/signed/artifact?token=secret-signed-token") =>
+        new(
+            artifactId ?? OriginalArtifactId,
+            new Uri(url),
+            expiresAt ?? DateTimeOffset.UtcNow.AddMinutes(5));
 
     public static OrderSummary CreateSampleSummary(
         Guid? orderId = null,

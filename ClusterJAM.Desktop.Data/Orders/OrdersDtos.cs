@@ -376,3 +376,168 @@ internal sealed class OrderLineDto
         get; set;
     }
 }
+
+internal sealed class OrderManufacturingDto
+{
+    public Guid? OrderId
+    {
+        get; set;
+    }
+
+    public Guid? LineId
+    {
+        get; set;
+    }
+
+    public Guid? DesignId
+    {
+        get; set;
+    }
+
+    public int? DesignVersion
+    {
+        get; set;
+    }
+
+    public string? DesignRevision
+    {
+        get; set;
+    }
+
+    public OrderPreviewDto[]? Previews
+    {
+        get; set;
+    }
+
+    public OrderOriginalDto[]? Originals
+    {
+        get; set;
+    }
+
+    public OrderManufacturingApplicationDto[]? Applications
+    {
+        get; set;
+    }
+}
+
+internal sealed class OrderOriginalDto
+{
+    public Guid? ArtifactId
+    {
+        get; set;
+    }
+
+    public string? MimeType
+    {
+        get; set;
+    }
+
+    public long? SizeBytes
+    {
+        get; set;
+    }
+
+    public int? WidthPx
+    {
+        get; set;
+    }
+
+    public int? HeightPx
+    {
+        get; set;
+    }
+}
+
+internal sealed class OrderPreviewDto
+{
+    public Guid? ArtifactId
+    {
+        get; set;
+    }
+
+    public string? Face
+    {
+        get; set;
+    }
+
+    public string? MimeType
+    {
+        get; set;
+    }
+
+    public long? SizeBytes
+    {
+        get; set;
+    }
+
+    public int? WidthPx
+    {
+        get; set;
+    }
+
+    public int? HeightPx
+    {
+        get; set;
+    }
+}
+
+internal sealed class OrderManufacturingApplicationDto
+{
+    public Guid? ApplicationId
+    {
+        get; set;
+    }
+
+    public string? Face
+    {
+        get; set;
+    }
+
+    public string? ZoneCode
+    {
+        get; set;
+    }
+
+    public decimal? XMm
+    {
+        get; set;
+    }
+
+    public decimal? YMm
+    {
+        get; set;
+    }
+
+    public decimal? WidthMm
+    {
+        get; set;
+    }
+
+    public decimal? HeightMm
+    {
+        get; set;
+    }
+
+    public Guid? OriginalArtifactId
+    {
+        get; set;
+    }
+}
+
+internal sealed class OrderArtifactDownloadDto
+{
+    public Guid? ArtifactId
+    {
+        get; set;
+    }
+
+    public string? DownloadUrl
+    {
+        get; set;
+    }
+
+    public DateTimeOffset? ExpiresAt
+    {
+        get; set;
+    }
+}

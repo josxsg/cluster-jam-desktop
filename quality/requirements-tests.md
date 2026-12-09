@@ -1,18 +1,19 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/orders-read` (197 passing xUnit cases). This matrix
-describes the implemented administration client, not yet-unimplemented Orders
-manufacturing/fulfillment actions, Personalization or Reports/Dashboard screens, or
-backend guarantees. A simulated transport does not replace integrated acceptance
-against the real services.
+Baseline updated on `feat/desktop/orders-manufacturing` (214 passing xUnit cases).
+This matrix describes the implemented administration client, not yet-unimplemented
+Orders fulfillment actions, Personalization or Reports/Dashboard screens, or backend
+guarantees. A simulated transport does not replace integrated acceptance against the
+real services.
 
 The inventory below counts the six operations of `IAuthClient`, the 24 operations of
-`ICatalogClient`, and the two read operations of `IOrdersClient`, with one row per
-operation. Twenty-six of these 32 operations have automated HTTP contract coverage
-(81.25%). The six catalog color/type operations remain pending in this matrix and are
-scheduled for closure in `test/desktop/admin-acceptance`. This operation measure
-complements the functional flow evidence below; it is separate from Coverlet line
-coverage and does not claim that every UI interaction or error path is covered.
+`ICatalogClient`, and the four read/manufacturing operations of `IOrdersClient`, with
+one row per operation. Twenty-eight of these 34 operations have automated HTTP
+contract coverage (82.35%). The six catalog color/type operations remain pending in
+this matrix and are scheduled for closure in `test/desktop/admin-acceptance`. This
+operation measure complements the functional flow evidence below; it is separate from
+Coverlet line coverage and does not claim that every UI interaction or error path is
+covered.
 
 | Requirement | Client operation | Automated evidence |
 | --- | --- | --- |
@@ -48,6 +49,8 @@ coverage and does not claim that every UI interaction or error path is covered.
 | RF28 | Edit garment type | Pending automated contract and editor-flow evidence |
 | RF27 | List orders (`status`, `page`, `size`) | OrdersContractTests; OrdersServiceTests; OrdersViewModelsTests |
 | RF27 | Read order detail (`ETag`, snapshot, delivery, lines) | OrdersContractTests; OrdersServiceTests; OrdersViewModelsTests |
+| RF27 | Read line manufacturing manifest (face, zone, mm, originals, previews) | OrdersContractTests; OrdersServiceTests; OrderManufacturingTests |
+| RF27 | Request signed artifact download URL and download without Bearer | OrdersContractTests; OrdersServiceTests; OrderManufacturingTests |
 
 Critical implemented flows have additional behavioral evidence:
 
@@ -60,7 +63,8 @@ Critical implemented flows have additional behavioral evidence:
 | Photos, limits and signed links | LocalValidationBlocksInvalidFormatOversizeAndExcessiveDimensionsWithoutHttpCalls and ViewFullImageRefreshesExpiringSignedLinksAndRetriesOnceOn403. |
 | TLS and sanitized diagnostics | TlsTrustTests, SharedTransportTests and DiagnosticsTests. |
 | WPF input and rendering | PasswordInputTests and RenderingTests run on an STA Dispatcher; contract snapshots do not prove rendering. |
-| Orders read, pagination, cancellation and logout isolation | OrdersViewModelsTests, OrdersContractTests and ShellAndValidationTests verify status filtering, indexed pagination, stale-response rejection, in-flight cancellation on logout without late repopulation, and STA rendering of pickup/shipping order details without binding errors. Manufacturing downloads and fulfillment mutations remain pending for subsequent increments. |
+| Orders read, pagination, cancellation and logout isolation | OrdersViewModelsTests, OrdersContractTests and ShellAndValidationTests verify status filtering, indexed pagination, stale-response rejection, in-flight cancellation on logout without late repopulation, and STA rendering of pickup/shipping order details without binding errors. Fulfillment mutations remain pending for the next increment. |
+| Orders manufacturing and secure artifact download | OrdersContractTests, OrdersServiceTests, OrderManufacturingTests and RenderingTests verify line manufacturing manifest parsing, sanitized local filename generation, path validation, prevention of silent overwrites, absence of `Authorization` header on Storage signed-URL downloads, signed-URL redaction from diagnostics/ToString, single refresh retry on expired links, active download cancellation and logout isolation. |
 
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.
