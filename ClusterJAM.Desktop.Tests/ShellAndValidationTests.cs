@@ -123,6 +123,39 @@ public sealed class ShellAndValidationTests
     }
 
     [Fact]
+    public async Task ShellSwitchesBetweenCatalogAndOrdersAndResetsAllWorkspacesOnLogout()
+    {
+        var fake = new FakeAuthClient();
+        var catalogWorkspace = new CatalogModulePlaceholderViewModel();
+        var ordersWorkspace = new FakeAdminWorkspace("Pedidos");
+        using var shell = new ShellViewModel(new AuthenticationService(fake), catalogWorkspace, ordersWorkspace);
+
+        Assert.True(shell.HasOrdersModule);
+
+        shell.Authentication.Email = "admin@example.com";
+        shell.Authentication.Password = "Password123!";
+        await shell.Authentication.SubmitCommand.ExecuteAsync();
+
+        Assert.Equal(AdminModule.Catalog, shell.SelectedModule);
+        Assert.Equal("Active", shell.CatalogNavTag);
+        Assert.Equal("", shell.OrdersNavTag);
+
+        shell.SelectModuleCommand.Execute("Orders");
+
+        Assert.Equal(AdminModule.Orders, shell.SelectedModule);
+        Assert.Equal("", shell.CatalogNavTag);
+        Assert.Equal("Active", shell.OrdersNavTag);
+        Assert.Equal("Pedidos", shell.ActiveSectionTitle);
+        Assert.Same(ordersWorkspace, shell.ActiveWorkspace);
+        Assert.Equal(1, ordersWorkspace.Activations);
+
+        await shell.LogoutCommand.ExecuteAsync();
+
+        Assert.Equal(1, catalogWorkspace.SessionResets);
+        Assert.Equal(1, ordersWorkspace.SessionResets);
+    }
+
+    [Fact]
     public async Task ShellIdleTimeoutResetsWorkspaceAndShowsInactivityNoticeOnLogin()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 11, 27, 14, 0, 0, TimeSpan.Zero));
@@ -174,6 +207,29 @@ public sealed class ShellAndValidationTests
         Assert.True(shell.ShowAuthentication);
         Assert.Equal(AuthScreen.Restricted, shell.Authentication.Screen);
         Assert.Equal(1, workspace.SessionResets);
+    }
+
+    private sealed class FakeAdminWorkspace(string title) : IAdminWorkspace
+    {
+        public string SectionTitle => title;
+
+        public int Activations
+        {
+            get; private set;
+        }
+
+        public int SessionResets
+        {
+            get; private set;
+        }
+
+        public Task OnActivatedAsync()
+        {
+            Activations++;
+            return Task.CompletedTask;
+        }
+
+        public void OnSessionEnded() => SessionResets++;
     }
 
     private sealed class SampleFormViewModel : ValidatableObservableObject

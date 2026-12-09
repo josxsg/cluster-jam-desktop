@@ -1,0 +1,222 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Orders.OrderDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                <TextBlock Text="{Binding HeaderTitle}" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding PaymentReadOnlyNotice}" Foreground="{StaticResource TextSecondaryBrush}"
+                           FontSize="12" Margin="0,4,0,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="14,9" />
+                <Button Content="Volver al listado" Command="{Binding BackCommand}" Margin="0" Padding="14,9" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Error banner -->
+        <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                Padding="12,10" Margin="0,0,0,12"
+                Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Reintentar" Command="{Binding ReloadCommand}"
+                        Style="{StaticResource DangerButton}" Padding="12,6" Margin="12,0,0,0" FontSize="13"
+                        VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                           FontSize="13" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
+        <!-- Progress indicator -->
+        <ProgressBar Grid.Row="2" IsIndeterminate="True" Height="3" Margin="0,0,0,12"
+                     Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenFalse}}"
+                     AutomationProperties.Name="Cargando detalle del pedido" />
+
+        <!-- Detail body -->
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding HasOrder, Converter={StaticResource VisibleWhenTrue}}">
+            <StackPanel Margin="0,0,8,0">
+                <!-- Pending notice -->
+                <Border Background="{StaticResource BrandAccentSoftBrush}"
+                        BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                        Padding="12,10" Margin="0,0,0,12"
+                        Visibility="{Binding PendingFlagsNotice, Converter={StaticResource VisibleWhenNotEmpty}}">
+                    <TextBlock Text="{Binding PendingFlagsNotice}" Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="13" FontWeight="SemiBold" />
+                </Border>
+
+                <!-- Top summary cards -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Status and amounts -->
+                    <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock Text="Estado e importes" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <Border Style="{StaticResource StatusBadgeBorder}"
+                                        Background="{Binding Order.Status, Converter={StaticResource OrderStatusToBackground}}">
+                                    <TextBlock Text="{Binding Order.Status, Converter={StaticResource OrderStatusToText}}"
+                                               Foreground="{Binding Order.Status, Converter={StaticResource OrderStatusToForeground}}"
+                                               FontSize="13" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Text="{Binding Order.Version, StringFormat=Versión {0}}"
+                                           Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                           VerticalAlignment="Center" Margin="12,0,0,0" />
+                            </StackPanel>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Pago:" Margin="0,0,12,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PaymentStatusText}"
+                                           FontWeight="SemiBold" Margin="0,0,0,6" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Creado:" Margin="0,0,12,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CreatedAtText}" Margin="0,0,0,6" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Modalidad:" Margin="0,0,12,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1"
+                                           Text="{Binding Order.Delivery.Mode, Converter={StaticResource OrderDeliveryModeToText}}"
+                                           FontWeight="SemiBold" Margin="0,0,0,6" />
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Mercancía:" Margin="0,0,12,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1"
+                                           Text="{Binding Order.MerchandiseCents, Converter={StaticResource CentsToMxn}}"
+                                           Margin="0,0,0,6" />
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Envío:" Margin="0,0,12,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="1"
+                                           Text="{Binding Order.Delivery.ShippingCents, Converter={StaticResource CentsToMxn}}"
+                                           Margin="0,0,0,6" />
+
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Total:" Margin="0,4,12,0"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Grid.Row="5" Grid.Column="1"
+                                           Text="{Binding Order.TotalCents, Converter={StaticResource CentsToMxn}}"
+                                           FontWeight="Bold" FontSize="15" Margin="0,4,0,0" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Contact and delivery snapshot -->
+                    <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock Text="Contacto histórico del pedido" FontSize="15" FontWeight="SemiBold"
+                                       Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding Order.Contact.Name}" FontWeight="SemiBold" FontSize="14" />
+                            <TextBlock Text="{Binding Order.Contact.Email}"
+                                       Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                            <TextBlock Text="{Binding Order.Contact.Phone}"
+                                       Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,12" />
+
+                            <StackPanel Visibility="{Binding HasShippingAddress, Converter={StaticResource VisibleWhenTrue}}"
+                                        Margin="0,0,0,12">
+                                <TextBlock Text="Dirección de envío congelada" FontSize="13" FontWeight="SemiBold"
+                                           Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding ShippingAddressSummary}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" />
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasShipment, Converter={StaticResource VisibleWhenTrue}}">
+                                <TextBlock Text="Seguimiento de envío" FontSize="13" FontWeight="SemiBold"
+                                           Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding Order.Shipment.State, Converter={StaticResource OrderShipmentStateToText}}"
+                                           FontWeight="SemiBold" Foreground="{StaticResource BrandAccentBrush}" FontSize="13" />
+                                <TextBlock Text="{Binding ShipmentDetailsSummary}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Production progress card -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Avance de producción y entrega" FontSize="15" FontWeight="SemiBold"
+                                   Margin="0,0,0,8" />
+                        <TextBlock Text="{Binding ProductionTimelineSummary}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Order lines card -->
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Artículos del pedido" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                        <DataGrid x:Name="OrderLinesGrid"
+                                  Style="{StaticResource AdminDataGrid}"
+                                  ItemsSource="{Binding Lines}"
+                                  RowHeight="52"
+                                  AutomationProperties.Name="Líneas del pedido">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Prenda y variante" Width="2.4*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center" Margin="8,4">
+                                                <TextBlock Text="{Binding ProductName}" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding VariantSummary}" FontSize="12"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <DataGridTextColumn Header="Diseño" Binding="{Binding DesignLabel}" Width="110" />
+                                <DataGridTextColumn Header="Cant." Binding="{Binding Quantity}" Width="65" />
+                                <DataGridTextColumn Header="Base"
+                                                    Binding="{Binding BaseUnitPriceCents, Converter={StaticResource CentsToMxn}}"
+                                                    Width="115" />
+                                <DataGridTextColumn Header="Pers."
+                                                    Binding="{Binding CustomizationUnitPriceCents, Converter={StaticResource CentsToMxn}}"
+                                                    Width="115" />
+                                <DataGridTextColumn Header="Subtotal"
+                                                    Binding="{Binding LineTotalCents, Converter={StaticResource CentsToMxn}}"
+                                                    Width="125" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

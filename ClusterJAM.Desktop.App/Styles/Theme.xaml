@@ -34,6 +34,11 @@
     <converters:CatalogStatusToBackgroundConverter x:Key="CatalogStatusToBackground" />
     <converters:CatalogStatusToForegroundConverter x:Key="CatalogStatusToForeground" />
     <converters:HexToBrushConverter x:Key="HexToBrush" />
+    <converters:OrderStatusToTextConverter x:Key="OrderStatusToText" />
+    <converters:OrderStatusToBackgroundConverter x:Key="OrderStatusToBackground" />
+    <converters:OrderStatusToForegroundConverter x:Key="OrderStatusToForeground" />
+    <converters:OrderDeliveryModeToTextConverter x:Key="OrderDeliveryModeToText" />
+    <converters:OrderShipmentStateToTextConverter x:Key="OrderShipmentStateToText" />
 
     <!-- Base typography and inputs -->
     <Style TargetType="TextBlock">

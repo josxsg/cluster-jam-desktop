@@ -3,8 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="clr-namespace:ClusterJAM.Desktop.App.ViewModels"
              xmlns:catalogVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Catalog"
+             xmlns:ordersVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Orders"
              xmlns:views="clr-namespace:ClusterJAM.Desktop.App.Views"
-             xmlns:catalogViews="clr-namespace:ClusterJAM.Desktop.App.Views.Catalog">
+             xmlns:catalogViews="clr-namespace:ClusterJAM.Desktop.App.Views.Catalog"
+             xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -15,6 +17,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type catalogVm:CatalogWorkspaceViewModel}">
                 <catalogViews:CatalogWorkspaceView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type ordersVm:OrdersWorkspaceViewModel}">
+                <ordersViews:OrdersWorkspaceView />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -47,6 +52,13 @@
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Catalog"
                             AutomationProperties.Name="Módulo Catálogo" />
+                    <Button Content="Pedidos"
+                            Style="{StaticResource SidebarNavButton}"
+                            Tag="{Binding OrdersNavTag}"
+                            Command="{Binding SelectModuleCommand}"
+                            CommandParameter="Orders"
+                            Visibility="{Binding HasOrdersModule, Converter={StaticResource VisibleWhenTrue}}"
+                            AutomationProperties.Name="Módulo Pedidos" />
                 </StackPanel>
 
                 <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"

@@ -9,11 +9,14 @@ using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
+using ClusterJAM.Desktop.App.ViewModels.Orders;
 using ClusterJAM.Desktop.App.Views;
 using ClusterJAM.Desktop.App.Views.Catalog;
+using ClusterJAM.Desktop.App.Views.Orders;
 using ClusterJAM.Desktop.Business.Authentication;
 using ClusterJAM.Desktop.Business.Catalog;
 using ClusterJAM.Desktop.Business.Common;
+using ClusterJAM.Desktop.Business.Orders;
 using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
@@ -45,6 +48,15 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("CatalogDetailPhotos", 820, 620)]
     public Task CatalogWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
         wpf.RunAsync(() => RenderCatalogAsync(scenario, width, height));
+
+    [Theory]
+    [InlineData("OrdersList", 1180, 780)]
+    [InlineData("OrdersList", 820, 620)]
+    [InlineData("OrdersDetailPickup", 1180, 780)]
+    [InlineData("OrdersDetailShipping", 1180, 780)]
+    [InlineData("OrdersDetailShipping", 820, 620)]
+    public Task OrdersWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
+        wpf.RunAsync(() => RenderOrdersAsync(scenario, width, height));
 
     private static async Task RenderAsync(string screen, int width, int height)
     {
@@ -205,6 +217,80 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                         Assert.NotNull(FindDescendant<ProductDetailView>(content));
                         Assert.NotNull(FindDescendant<ProductPhotosView>(content));
                         break;
+                }
+                Assert.Empty(listener.Errors);
+                SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            source.Listeners.Remove(listener);
+        }
+    }
+
+    private static async Task RenderOrdersAsync(string scenario, int width, int height)
+    {
+        using var listener = new BindingErrors();
+        var source = PresentationTraceSources.DataBindingSource;
+        source.Listeners.Add(listener);
+        source.Switch.Level = SourceLevels.Error;
+        try
+        {
+            var authFake = new FakeAuthClient();
+            var ordersFake = new FakeOrdersClient
+            {
+                ListOrdersAsyncHandler = (_, page, size, _) => Task.FromResult(new IndexedPage<OrderSummary>(
+                    [
+                        FakeOrdersClient.CreateSampleSummary(FakeOrdersClient.OrderId, "JAM-000124",
+                            OrderStatus.Confirmed, 58000, productionPending: true),
+                        FakeOrdersClient.CreateSampleSummary(FakeOrdersClient.SecondOrderId, "JAM-000125",
+                            OrderStatus.Ready, 55000)
+                    ],
+                    page,
+                    size,
+                    2)),
+                GetOrderAsyncHandler = (orderId, _) => Task.FromResult(new VersionedResource<OrderDetail>(
+                    scenario == "OrdersDetailShipping"
+                        ? FakeOrdersClient.CreateSampleShippingDetail(orderId)
+                        : FakeOrdersClient.CreateSamplePickupDetail(orderId),
+                    "\"order-v6\""))
+            };
+            var ordersWorkspace = new OrdersWorkspaceViewModel(new OrdersService(ordersFake));
+            using var shell = new ShellViewModel(new AuthenticationService(authFake), null, ordersWorkspace);
+
+            shell.Authentication.Email = "admin@example.com";
+            shell.Authentication.Password = "Password123!";
+            await shell.Authentication.SubmitCommand.ExecuteAsync();
+            shell.SelectModuleCommand.Execute("Orders");
+            await ordersWorkspace.OnActivatedAsync();
+
+            if (scenario is "OrdersDetailPickup" or "OrdersDetailShipping")
+            {
+                await ordersWorkspace.OpenOrderDetailAsync(ordersWorkspace.List.Orders[0].Order);
+            }
+
+            var window = new MainWindow(shell);
+            try
+            {
+                var content = (FrameworkElement)window.Content;
+                content.Measure(new Size(width, height));
+                content.Arrange(new Rect(0, 0, width, height));
+                content.UpdateLayout();
+                await Dispatcher.Yield(DispatcherPriority.Background);
+
+                Assert.NotNull(FindDescendant<AdminShellView>(content));
+                Assert.NotNull(FindDescendant<OrdersWorkspaceView>(content));
+                if (scenario == "OrdersList")
+                {
+                    Assert.NotNull(FindDescendant<OrdersListView>(content));
+                }
+                else
+                {
+                    Assert.NotNull(FindDescendant<OrderDetailView>(content));
                 }
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);

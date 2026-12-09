@@ -15,5 +15,6 @@
         <ProjectReference Include="..\ClusterJAM.Desktop.App\ClusterJAM.Desktop.App.csproj" />
         <None Include="Contracts\auth.v1.json" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Contracts\catalog.v1.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Contracts\orders.v1.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

@@ -2,5 +2,6 @@ namespace ClusterJAM.Desktop.App.ViewModels;
 
 public enum AdminModule
 {
-    Catalog
+    Catalog,
+    Orders
 }
