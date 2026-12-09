@@ -9,6 +9,10 @@ public enum CatalogOperation
     EditProduct,
     CreateVariant,
     EditVariant,
+    CreateColor,
+    EditColor,
+    CreateType,
+    EditType,
     AdjustInventory,
     UploadPhoto,
     RetirePhoto
@@ -91,13 +95,24 @@ public static class CatalogErrorMessages
             "basepricecents" => "El precio debe estar entre $0.01 y $100,000.00 MXN.",
             "quantitydelta" => "El ajuste debe ser un entero distinto de cero entre -1,000,000 y 1,000,000.",
             "reason" => "Escribe un motivo válido (máx. 200 caracteres sin caracteres de control).",
+            "hex" => "El color debe usar formato hexadecimal #RRGGBB (ejemplo: #FF5733).",
             _ => string.IsNullOrWhiteSpace(serverDetail) ? "Valor no válido." : "Valor no válido."
+        };
+
+    public static string FormatReferenceFieldError(string apiField, string serverDetail) =>
+        apiField.ToLowerInvariant() switch
+        {
+            "name" => "El nombre no es válido (máx. 40 caracteres sin caracteres de control).",
+            "hex" => "El color debe usar formato hexadecimal #RRGGBB (ejemplo: #FF5733).",
+            _ => FormatFieldError(apiField, serverDetail)
         };
 
     private static string NotFoundMessage(CatalogOperation operation) => operation switch
     {
         CatalogOperation.EditProduct => "El producto ya no existe en el catálogo.",
         CatalogOperation.CreateVariant or CatalogOperation.EditVariant => "El producto o la variante ya no existen.",
+        CatalogOperation.EditColor => "El color ya no existe en el catálogo.",
+        CatalogOperation.EditType => "El tipo de prenda ya no existe en el catálogo.",
         CatalogOperation.AdjustInventory => "La variante de inventario ya no existe.",
         CatalogOperation.UploadPhoto or CatalogOperation.RetirePhoto =>
             "No se encontró el recurso o la fotografía solicitada.",
@@ -108,6 +123,10 @@ public static class CatalogErrorMessages
     {
         CatalogOperation.CreateVariant =>
             "Ya existe una variante con ese SKU o con la misma combinación de talla y color.",
+        CatalogOperation.CreateColor or CatalogOperation.EditColor =>
+            "Ya existe un color registrado con ese nombre.",
+        CatalogOperation.CreateType or CatalogOperation.EditType =>
+            "Ya existe un tipo de prenda registrado con ese nombre.",
         CatalogOperation.EditProduct or CatalogOperation.EditVariant =>
             "Transición de estado no permitida: un registro publicado o retirado no puede regresar a borrador.",
         CatalogOperation.AdjustInventory =>

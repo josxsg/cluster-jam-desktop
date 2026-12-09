@@ -11,6 +11,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
     private object _activeView;
     private ProductDetailViewModel? _activeDetail;
     private ProductEditorViewModel? _activeCreator;
+    private CatalogReferencesViewModel? _activeReferences;
     private bool _disposed;
 
     public CatalogWorkspaceViewModel(CatalogService catalog, IPhotoInteractionService? photoInteractions = null)
@@ -20,6 +21,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
         Products = new CatalogProductsViewModel(catalog);
         Products.ProductDetailRequested += OnProductDetailRequested;
         Products.CreateProductRequested += OnCreateProductRequested;
+        Products.ManageReferencesRequested += OnManageReferencesRequested;
         _activeView = Products;
     }
 
@@ -40,7 +42,8 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
 
     public async Task OpenCreateProductAsync()
     {
-        var references = Products.References ?? await _catalog.GetReferencesAsync();
+        var references = await _catalog.GetReferencesAsync();
+        Products.ApplyUpdatedReferences(references);
         DisposeSecondaryViews();
         var creator = new ProductEditorViewModel(_catalog, references);
         creator.ProductSaved += OnProductCreated;
@@ -52,7 +55,8 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
     public async Task OpenProductDetailAsync(CatalogProduct product, string? initialETag = null,
         string? initialSuccessMessage = null)
     {
-        var references = Products.References ?? await _catalog.GetReferencesAsync();
+        var references = await _catalog.GetReferencesAsync();
+        Products.ApplyUpdatedReferences(references);
         DisposeSecondaryViews();
         var detail = new ProductDetailViewModel(_catalog, references, product, initialETag, _photoInteractions);
         if (!string.IsNullOrWhiteSpace(initialSuccessMessage))
@@ -64,6 +68,17 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
         _activeDetail = detail;
         ActiveView = detail;
         await detail.InitializeAsync();
+    }
+
+    public async Task OpenReferencesAsync()
+    {
+        DisposeSecondaryViews();
+        var referencesViewModel = new CatalogReferencesViewModel(_catalog, Products.References);
+        referencesViewModel.BackRequested += OnBackToListRequested;
+        referencesViewModel.ReferencesChanged += OnReferencesChanged;
+        _activeReferences = referencesViewModel;
+        ActiveView = referencesViewModel;
+        await referencesViewModel.LoadAsync();
     }
 
     public void ReturnToList()
@@ -84,6 +99,12 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
 
     private async void OnCreateProductRequested(object? sender, EventArgs args) =>
         await OpenCreateProductAsync();
+
+    private async void OnManageReferencesRequested(object? sender, EventArgs args) =>
+        await OpenReferencesAsync();
+
+    private void OnReferencesChanged(object? sender, CatalogReferences updated) =>
+        Products.ApplyUpdatedReferences(updated);
 
     private async void OnProductCreated(object? sender, VersionedResource<CatalogProduct> created)
     {
@@ -112,6 +133,13 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
             _activeCreator.Dispose();
             _activeCreator = null;
         }
+        if (_activeReferences is not null)
+        {
+            _activeReferences.BackRequested -= OnBackToListRequested;
+            _activeReferences.ReferencesChanged -= OnReferencesChanged;
+            _activeReferences.Dispose();
+            _activeReferences = null;
+        }
     }
 
     public void Dispose()
@@ -124,6 +152,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
         DisposeSecondaryViews();
         Products.ProductDetailRequested -= OnProductDetailRequested;
         Products.CreateProductRequested -= OnCreateProductRequested;
+        Products.ManageReferencesRequested -= OnManageReferencesRequested;
         Products.Dispose();
     }
 }

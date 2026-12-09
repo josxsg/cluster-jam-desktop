@@ -6,6 +6,34 @@ public interface ICatalogClient
 {
     Task<CatalogReferences> GetReferencesAsync(CancellationToken cancellationToken = default);
 
+    Task<VersionedResource<CatalogColorRef>> GetColorAsync(
+        int colorId,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<CatalogColorRef>> CreateColorAsync(
+        ColorInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<CatalogColorRef>> EditColorAsync(
+        int colorId,
+        string ifMatch,
+        ColorInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<CatalogTypeRef>> GetTypeAsync(
+        int typeId,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<CatalogTypeRef>> CreateTypeAsync(
+        GarmentTypeInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<CatalogTypeRef>> EditTypeAsync(
+        int typeId,
+        string ifMatch,
+        GarmentTypeInput input,
+        CancellationToken cancellationToken = default);
+
     Task<PagedResult<CatalogProduct>> ListProductsAsync(
         int limit = 20,
         Guid? after = null,

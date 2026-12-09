@@ -17,6 +17,9 @@
             <DataTemplate DataType="{x:Type catalogVm:ProductDetailViewModel}">
                 <catalogViews:ProductDetailView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type catalogVm:CatalogReferencesViewModel}">
+                <catalogViews:CatalogReferencesView />
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
     <ContentControl Content="{Binding ActiveView}" />

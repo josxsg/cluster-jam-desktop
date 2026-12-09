@@ -13,6 +13,195 @@
     "name" : "Health"
   } ],
   "paths" : {
+    "/api/v1/admin/colors" : {
+      "post" : {
+        "operationId" : "createColor",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ColorInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ColorView"
+                }
+              }
+            },
+            "description" : "Color created.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Strong validator for the returned representation.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              },
+              "Location" : {
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "409" : {
+            "$ref" : "#/components/responses/CatalogConflict"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description" : "RFC 9457 Problem Details."
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        } ],
+        "summary" : "Create a catalog color.",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/colors/{colorId}" : {
+      "get" : {
+        "operationId" : "color",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 32767,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ColorView"
+                }
+              }
+            },
+            "description" : "Color.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Strong validator for the returned representation.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description" : "RFC 9457 Problem Details."
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        } ],
+        "summary" : "Read a catalog color and its current revision.",
+        "tags" : [ "Admin catalog" ]
+      },
+      "patch" : {
+        "operationId" : "editColor",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 32767,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "One strong ETag returned by this resource.",
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ColorInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ColorView"
+                }
+              }
+            },
+            "description" : "Color updated.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Strong validator for the returned representation.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "409" : {
+            "$ref" : "#/components/responses/CatalogConflict"
+          },
+          "412" : {
+            "$ref" : "#/components/responses/CatalogStaleRevision"
+          },
+          "428" : {
+            "$ref" : "#/components/responses/CatalogMissingRevision"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description" : "RFC 9457 Problem Details."
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        } ],
+        "summary" : "Edit a catalog color using its current revision.",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
     "/api/v1/admin/products" : {
       "get" : {
         "operationId" : "products",
@@ -822,6 +1011,195 @@
         "tags" : [ "Admin catalog" ]
       }
     },
+    "/api/v1/admin/types" : {
+      "post" : {
+        "operationId" : "createType",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GarmentTypeInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GarmentTypeView"
+                }
+              }
+            },
+            "description" : "Garment type created.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Strong validator for the returned representation.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              },
+              "Location" : {
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "409" : {
+            "$ref" : "#/components/responses/CatalogConflict"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description" : "RFC 9457 Problem Details."
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        } ],
+        "summary" : "Create a garment type.",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/types/{typeId}" : {
+      "get" : {
+        "operationId" : "type",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "typeId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 32767,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GarmentTypeView"
+                }
+              }
+            },
+            "description" : "Garment type.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Strong validator for the returned representation.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description" : "RFC 9457 Problem Details."
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        } ],
+        "summary" : "Read a garment type and its current revision.",
+        "tags" : [ "Admin catalog" ]
+      },
+      "patch" : {
+        "operationId" : "editType",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "typeId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 32767,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "One strong ETag returned by this resource.",
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GarmentTypeInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GarmentTypeView"
+                }
+              }
+            },
+            "description" : "Garment type updated.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Strong validator for the returned representation.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "409" : {
+            "$ref" : "#/components/responses/CatalogConflict"
+          },
+          "412" : {
+            "$ref" : "#/components/responses/CatalogStaleRevision"
+          },
+          "428" : {
+            "$ref" : "#/components/responses/CatalogMissingRevision"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description" : "RFC 9457 Problem Details."
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        } ],
+        "summary" : "Edit a garment type using its current revision.",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
     "/api/v1/admin/variants/{variantId}/inventory" : {
       "get" : {
         "operationId" : "balance",
@@ -1098,7 +1476,7 @@
         "security" : [ {
           "supabaseBearer" : [ ]
         } ],
-        "summary" : "Read the type, size and color reference data maintained by catalog migrations.",
+        "summary" : "Read the type, size and color reference data.",
         "tags" : [ "Catalog" ]
       }
     },
@@ -1147,7 +1525,7 @@
           }
         },
         "security" : [ {
-          "serviceBearer" : [ ]
+          "internalApiKey" : [ ]
         } ],
         "summary" : "Resolve a product-size association, including unpublished and retired references.",
         "tags" : [ "Catalog compatibility" ]
@@ -1188,9 +1566,9 @@
           }
         },
         "security" : [ {
-          "serviceBearer" : [ ]
+          "internalApiKey" : [ ]
         } ],
-        "summary" : "Resolve variant references and states. The catalog:read scope also receives price and stock.",
+        "summary" : "Resolve variant references, states, base price and available stock.",
         "tags" : [ "Catalog compatibility" ]
       }
     },
@@ -1503,7 +1881,7 @@
             }
           }
         },
-        "description" : "Duplicate SKU or combination, or invalid state transition."
+        "description" : "Duplicate name, SKU or combination, or invalid state transition."
       },
       "CatalogMissingRevision" : {
         "content" : {
@@ -1600,6 +1978,39 @@
         }
       },
       "Color" : {
+        "type" : "object",
+        "properties" : {
+          "hex" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ColorInput" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "hex" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^#[0-9A-Fa-f]{6}$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "[^\\x00-\\x1F\\x7F-\\x9F]+"
+          }
+        },
+        "required" : [ "hex", "name" ]
+      },
+      "ColorView" : {
         "type" : "object",
         "properties" : {
           "hex" : {
@@ -1793,6 +2204,31 @@
           }
         },
         "required" : [ "basePriceCents", "status" ]
+      },
+      "GarmentTypeInput" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "[^\\x00-\\x1F\\x7F-\\x9F]+"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "GarmentTypeView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
       },
       "HealthResponse" : {
         "type" : "object",
@@ -2197,11 +2633,11 @@
       }
     },
     "securitySchemes" : {
-      "serviceBearer" : {
-        "bearerFormat" : "JWT",
-        "description" : "Service token with catalog-service audience.",
-        "scheme" : "bearer",
-        "type" : "http"
+      "internalApiKey" : {
+        "description" : "Shared API key sent in X-Api-Key for internal service calls.",
+        "in" : "header",
+        "name" : "X-Api-Key",
+        "type" : "apiKey"
       },
       "supabaseBearer" : {
         "bearerFormat" : "JWT",

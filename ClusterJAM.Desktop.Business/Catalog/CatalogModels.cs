@@ -26,6 +26,10 @@ public sealed record CatalogSizeRef(int Id, string Code, int Order);
 
 public sealed record CatalogColorRef(int Id, string Name, string Hex);
 
+public sealed record ColorInput(string Name, string Hex);
+
+public sealed record GarmentTypeInput(string Name);
+
 public sealed record CatalogReferences(
     IReadOnlyList<CatalogTypeRef> Types,
     IReadOnlyList<CatalogSizeRef> Sizes,
