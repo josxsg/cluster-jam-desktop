@@ -73,6 +73,66 @@ public sealed class OrdersViewModelsTests
         await viewModel.ClearFiltersCommand.ExecuteAsync();
         Assert.False(viewModel.HasActiveFilter);
         Assert.Single(viewModel.Orders);
+
+        viewModel.SelectedOrder = viewModel.Orders[0];
+        OrderSummary? opened = null;
+        viewModel.OrderDetailRequested += (_, order) => opened = order;
+        Assert.True(viewModel.OpenDetailCommand.CanExecute(null));
+        viewModel.OpenDetailCommand.Execute(null);
+        Assert.NotNull(opened);
+        Assert.Equal("JAM-000124", opened!.Folio);
+
+        // Reload keeps selected order when present and supports changing page size.
+        await viewModel.ReloadCommand.ExecuteAsync();
+        Assert.Equal(FakeOrdersClient.OrderId, viewModel.SelectedOrder?.OrderId);
+
+        viewModel.SelectedPageSize = 50;
+        await WaitUntilAsync(() => !viewModel.IsBusy && fake.ListCalls.Any(c => c.Size == 50));
+        Assert.Equal(0, viewModel.CurrentPage);
+        Assert.Contains(fake.ListCalls, c => c.Size == 50 && c.Page == 0);
+    }
+
+    [Fact]
+    public async Task OrdersListShowsUnfilteredEmptyStateAndGuardsDisposedLoads()
+    {
+        var fake = new FakeOrdersClient
+        {
+            ListOrdersAsyncHandler = (_, page, size, _) =>
+                Task.FromResult(new IndexedPage<OrderSummary>([], page, size, 0))
+        };
+
+        var viewModel = new OrdersListViewModel(new OrdersService(fake));
+        await viewModel.EnsureLoadedAsync();
+
+        Assert.True(viewModel.ShowEmptyState);
+        Assert.Equal("0 pedidos encontrados", viewModel.PageSummary);
+        Assert.Contains("Todavía no hay pedidos", viewModel.EmptyStateTitle);
+        Assert.Contains("aparecerán aquí", viewModel.EmptyStateMessage);
+        Assert.False(viewModel.ClearFiltersCommand.CanExecute(null));
+        Assert.False(viewModel.OpenDetailCommand.CanExecute(null));
+
+        // Second EnsureLoadedAsync is a no-op once loaded.
+        await viewModel.EnsureLoadedAsync();
+        Assert.Single(fake.ListCalls);
+
+        viewModel.Dispose();
+        viewModel.Dispose();
+        await viewModel.LoadPageAsync(0);
+        Assert.Single(fake.ListCalls);
+    }
+
+    [Fact]
+    public async Task OrdersListHandlesArgumentValidationErrors()
+    {
+        var fake = new FakeOrdersClient
+        {
+            ListOrdersAsyncHandler = (_, _, _, _) => throw new ArgumentException("Consulta inválida.")
+        };
+
+        using var viewModel = new OrdersListViewModel(new OrdersService(fake));
+        await viewModel.LoadPageAsync(0);
+
+        Assert.Equal("Consulta inválida.", viewModel.ErrorMessage);
     }
 
     [Fact]
@@ -213,6 +273,109 @@ public sealed class OrdersViewModelsTests
     }
 
     [Fact]
+    public async Task OrderDetailFormatsAllPendingFlagsPaymentStatusesAddressAndTimelineVariants()
+    {
+        var currentDetail = FakeOrdersClient.CreateSamplePickupDetail() with
+        {
+            PaymentStatus = null,
+            ProductionPending = true,
+            CancellationPending = true,
+            Delivery = new OrderDeliveryTerms(
+                OrderDeliveryMode.Shipping,
+                10000,
+                new OrderShippingAddress(
+                    FakeOrdersClient.AddressId,
+                    null,
+                    "Calle Principal",
+                    "10",
+                    null,
+                    "Centro",
+                    "Xalapa",
+                    "Veracruz",
+                    "91000",
+                    "MX",
+                    null)),
+            Production = new OrderProductionProgress(
+                new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero)),
+            Shipment = new OrderShipmentProgress(OrderShipmentState.Pending, null, null, null, null)
+        };
+
+        var fake = new FakeOrdersClient
+        {
+            GetOrderAsyncHandler = (_, _) =>
+                Task.FromResult(new VersionedResource<OrderDetail>(currentDetail, "\"v7\""))
+        };
+
+        using var detail = new OrderDetailViewModel(new OrdersService(fake), FakeOrdersClient.OrderId);
+        Assert.Equal($"Pedido {FakeOrdersClient.OrderId:D}", detail.HeaderTitle);
+        Assert.Equal("", detail.CreatedAtText);
+        Assert.Equal("", detail.PendingFlagsNotice);
+        Assert.Equal("", detail.ShippingAddressSummary);
+        Assert.Equal("", detail.ShipmentDetailsSummary);
+        Assert.Equal("", detail.ProductionTimelineSummary);
+
+        await detail.LoadAsync();
+        Assert.Equal("Sin registro de pago", detail.PaymentStatusText);
+        Assert.Contains("Producción y cancelación pendientes", detail.PendingFlagsNotice);
+        Assert.StartsWith("Calle Principal 10,", detail.ShippingAddressSummary, StringComparison.Ordinal);
+        Assert.Contains("Sin datos de despacho", detail.ShipmentDetailsSummary);
+        Assert.Contains("Entregada:", detail.ProductionTimelineSummary);
+
+        string[] paymentVariants =
+            ["PENDIENTE", "FALLIDO", "REEMBOLSADO", "REEMBOLSO_PENDIENTE", "OTRO_ESTADO"];
+        foreach (var paymentStatus in paymentVariants)
+        {
+            currentDetail = currentDetail with
+            {
+                PaymentStatus = paymentStatus,
+                ProductionPending = paymentStatus == "PENDIENTE",
+                CancellationPending = paymentStatus == "FALLIDO",
+                Shipment = currentDetail.Shipment! with
+                {
+                    DeliveredAt = new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero)
+                }
+            };
+            await detail.LoadAsync();
+            Assert.NotEmpty(detail.PaymentStatusText);
+            Assert.Contains("Entregado:", detail.ShipmentDetailsSummary);
+        }
+
+        detail.Reset();
+        Assert.False(detail.HasOrder);
+        Assert.Null(detail.ETag);
+        Assert.Empty(detail.Lines);
+
+        // ArgumentException and disposed LoadAsync safety
+        fake.GetOrderAsyncHandler = (_, _) => throw new ArgumentException("Id inválido.");
+        await detail.LoadAsync();
+        Assert.Equal("Id inválido.", detail.ErrorMessage);
+
+        detail.Dispose();
+        detail.Dispose();
+        await detail.LoadAsync();
+    }
+
+    [Fact]
+    public async Task OrdersWorkspaceOpensDetailFromListCommandAndGuardsDisposedState()
+    {
+        var fake = new FakeOrdersClient();
+        var workspace = new OrdersWorkspaceViewModel(new OrdersService(fake));
+
+        await workspace.OnActivatedAsync();
+        workspace.List.SelectedOrder = workspace.List.Orders[0];
+        workspace.List.OpenDetailCommand.Execute(null);
+        await WaitUntilAsync(() => workspace.ActiveView is OrderDetailViewModel { HasOrder: true });
+
+        Assert.IsType<OrderDetailViewModel>(workspace.ActiveView);
+        workspace.Dispose();
+        workspace.Dispose();
+        await workspace.OpenOrderDetailAsync(FakeOrdersClient.CreateSampleSummary());
+    }
+
+    [Fact]
     public void OrderConvertersAndErrorMessagesMapAllExpectedValues()
     {
         var culture = CultureInfo.InvariantCulture;
@@ -229,16 +392,49 @@ public sealed class OrdersViewModelsTests
             Assert.IsType<SolidColorBrush>(fg.Convert(status, typeof(Brush), null, culture));
         }
 
+        Assert.Equal("CUSTOM", text.Convert("CUSTOM", typeof(string), null, culture));
+        Assert.Equal("", text.Convert(null, typeof(string), null, culture));
+        Assert.IsType<SolidColorBrush>(bg.Convert("UNKNOWN", typeof(Brush), null, culture));
+        Assert.IsType<SolidColorBrush>(fg.Convert("UNKNOWN", typeof(Brush), null, culture));
+
         Assert.Equal("Recolección en tienda", delivery.Convert(OrderDeliveryMode.Pickup, typeof(string), null, culture));
         Assert.Equal("Envío a domicilio", delivery.Convert(OrderDeliveryMode.Shipping, typeof(string), null, culture));
+        Assert.Equal("OTRO", delivery.Convert("OTRO", typeof(string), null, culture));
+        Assert.Equal("", delivery.Convert(null, typeof(string), null, culture));
+
+        Assert.Equal("Pendiente de envío", shipment.Convert(OrderShipmentState.Pending, typeof(string), null, culture));
         Assert.Equal("Enviado con paquetería", shipment.Convert(OrderShipmentState.Dispatched, typeof(string), null, culture));
         Assert.Equal("Entregado", shipment.Convert(OrderShipmentState.Delivered, typeof(string), null, culture));
+        Assert.Equal("OTRO", shipment.Convert("OTRO", typeof(string), null, culture));
+        Assert.Equal("", shipment.Convert(null, typeof(string), null, culture));
+
+        Assert.Equal(System.Windows.Data.Binding.DoNothing, text.ConvertBack("x", typeof(string), null, culture));
+        Assert.Equal(System.Windows.Data.Binding.DoNothing, bg.ConvertBack(null, typeof(string), null, culture));
+        Assert.Equal(System.Windows.Data.Binding.DoNothing, fg.ConvertBack(null, typeof(string), null, culture));
+        Assert.Equal(System.Windows.Data.Binding.DoNothing, delivery.ConvertBack("x", typeof(string), null, culture));
+        Assert.Equal(System.Windows.Data.Binding.DoNothing, shipment.ConvertBack("x", typeof(string), null, culture));
 
         Assert.Contains("inactividad", OrdersErrorMessages.For(new ApiException("SESSION_IDLE_TIMEOUT", 401)));
+        Assert.Contains("sesión terminó", OrdersErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)));
         Assert.Contains("administrador", OrdersErrorMessages.For(new ApiException("FORBIDDEN", 403)));
+        Assert.Contains("no existe", OrdersErrorMessages.For(new ApiException("NOT_FOUND", 404), OrdersOperation.ReadDetail));
+        Assert.Contains("recurso solicitado", OrdersErrorMessages.For(new ApiException("NOT_FOUND", 404), OrdersOperation.List));
+        Assert.Contains("parámetros", OrdersErrorMessages.For(new ApiException("BAD_REQUEST", 400)));
+        Assert.Contains("tardó demasiado", OrdersErrorMessages.For(new ApiException("REQUEST_TIMEOUT")));
         Assert.Contains("conectar", OrdersErrorMessages.For(new ApiException("CONNECTION_FAILED")));
+        Assert.Contains("inesperada", OrdersErrorMessages.For(new ApiException("INVALID_RESPONSE")));
+        Assert.Contains("no está disponible", OrdersErrorMessages.For(new ApiException("SERVICE_UNAVAILABLE", 503)));
         Assert.Contains("Espera al menos 5 segundos",
             OrdersErrorMessages.For(new ApiException("RATE_LIMITED", 429, retryAfter: TimeSpan.FromSeconds(5))));
+
+        Assert.Contains("parámetros", OrdersErrorMessages.For(new ApiException("HTTP_400", 400)));
+        Assert.Contains("no es válida", OrdersErrorMessages.For(new ApiException("HTTP_401", 401)));
+        Assert.Contains("administrador", OrdersErrorMessages.For(new ApiException("HTTP_403", 403)));
+        Assert.Contains("no existe", OrdersErrorMessages.For(new ApiException("HTTP_404", 404), OrdersOperation.ReadDetail));
+        Assert.Contains("recurso solicitado", OrdersErrorMessages.For(new ApiException("HTTP_404", 404), OrdersOperation.List));
+        Assert.Contains("Demasiadas solicitudes", OrdersErrorMessages.For(new ApiException("HTTP_429", 429)));
+        Assert.Contains("no está disponible", OrdersErrorMessages.For(new ApiException("HTTP_502", 502)));
+        Assert.Contains("No se pudo completar", OrdersErrorMessages.For(new ApiException("UNKNOWN_CODE", 418)));
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

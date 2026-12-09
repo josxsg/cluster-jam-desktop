@@ -153,6 +153,30 @@ public sealed class ShellAndValidationTests
 
         Assert.Equal(1, catalogWorkspace.SessionResets);
         Assert.Equal(1, ordersWorkspace.SessionResets);
+
+        shell.SelectModuleCommand.Execute("Catalog");
+        shell.Dispose();
+        Assert.True(ordersWorkspace.Disposed);
+    }
+
+    [Fact]
+    public async Task ShellIgnoresOrdersSelectionWhenModuleIsNotConfigured()
+    {
+        var fake = new FakeAuthClient();
+        var catalogWorkspace = new CatalogModulePlaceholderViewModel();
+        using var shell = new ShellViewModel(new AuthenticationService(fake), catalogWorkspace);
+
+        Assert.False(shell.HasOrdersModule);
+
+        shell.Authentication.Email = "admin@example.com";
+        shell.Authentication.Password = "Password123!";
+        await shell.Authentication.SubmitCommand.ExecuteAsync();
+
+        shell.SelectModuleCommand.Execute("Orders");
+        shell.SelectModuleCommand.Execute("UnknownModule");
+
+        Assert.Equal(AdminModule.Catalog, shell.SelectedModule);
+        Assert.Same(catalogWorkspace, shell.ActiveWorkspace);
     }
 
     [Fact]
@@ -209,7 +233,7 @@ public sealed class ShellAndValidationTests
         Assert.Equal(1, workspace.SessionResets);
     }
 
-    private sealed class FakeAdminWorkspace(string title) : IAdminWorkspace
+    private sealed class FakeAdminWorkspace(string title) : IAdminWorkspace, IDisposable
     {
         public string SectionTitle => title;
 
@@ -223,6 +247,11 @@ public sealed class ShellAndValidationTests
             get; private set;
         }
 
+        public bool Disposed
+        {
+            get; private set;
+        }
+
         public Task OnActivatedAsync()
         {
             Activations++;
@@ -230,6 +259,8 @@ public sealed class ShellAndValidationTests
         }
 
         public void OnSessionEnded() => SessionResets++;
+
+        public void Dispose() => Disposed = true;
     }
 
     private sealed class SampleFormViewModel : ValidatableObservableObject

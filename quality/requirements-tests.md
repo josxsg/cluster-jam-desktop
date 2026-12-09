@@ -1,6 +1,6 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/orders-read` (186 passing xUnit cases). This matrix
+Baseline updated on `feat/desktop/orders-read` (197 passing xUnit cases). This matrix
 describes the implemented administration client, not yet-unimplemented Orders
 manufacturing/fulfillment actions, Personalization or Reports/Dashboard screens, or
 backend guarantees. A simulated transport does not replace integrated acceptance

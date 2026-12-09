@@ -152,7 +152,12 @@ public sealed class OrdersContractTests
 
     [Theory]
     [InlineData("""{"page":0,"size":20,"total":0}""")]
+    [InlineData("""{"orders":[],"page":-1,"size":20,"total":0}""")]
+    [InlineData("""{"orders":[],"page":0,"size":0,"total":0}""")]
+    [InlineData("""{"orders":[],"page":0,"size":20,"total":-1}""")]
     [InlineData("""{"orders":[{"orderId":"00000000-0000-0000-0000-000000000000","folio":"F-1","status":"CONFIRMADO","totalCents":100,"currency":"MXN","createdAt":"2026-12-01T10:00:00Z","version":1,"productionPending":false}],"page":0,"size":20,"total":1}""")]
+    [InlineData("""{"orders":[{"orderId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","folio":" ","status":"CONFIRMADO","totalCents":100,"currency":"MXN","createdAt":"2026-12-01T10:00:00Z","version":1,"productionPending":false}],"page":0,"size":20,"total":1}""")]
+    [InlineData("""{"orders":[{"orderId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","folio":"F-1","status":"CONFIRMADO","totalCents":100,"currency":"MXN","version":1,"productionPending":false}],"page":0,"size":20,"total":1}""")]
     public async Task ListOrdersThrowsInvalidResponseWhenRequiredFieldsAreMissingOrInvalid(string payload)
     {
         using var http = new HttpClient(new DelegateHandler((_, _) =>
@@ -165,6 +170,74 @@ public sealed class OrdersContractTests
 
         var error = await Assert.ThrowsAsync<ApiException>(() => client.ListOrdersAsync());
         Assert.Equal("INVALID_RESPONSE", error.Code);
+    }
+
+    [Fact]
+    public async Task GetOrderDeserializesPickupOrderWithNullableOptionalFields()
+    {
+        var response = JsonResponse(HttpStatusCode.OK, $$"""
+            {
+                "orderId": "{{OrderId:D}}",
+                "folio": "JAM-000200",
+                "status": "PENDIENTE_PAGO",
+                "paymentStatus": null,
+                "sagaStep": "RESERVADO",
+                "cancellationPending": false,
+                "productionPending": false,
+                "version": 1,
+                "merchandiseCents": 22000,
+                "totalCents": 22000,
+                "currency": "MXN",
+                "createdAt": "2026-12-05T10:00:00Z",
+                "contact": {
+                    "name": "María Pérez",
+                    "phone": "2280000000",
+                    "email": "maria@example.com"
+                },
+                "delivery": {
+                    "mode": "RECOLECCION",
+                    "shippingCents": 0,
+                    "address": null
+                },
+                "production": null,
+                "shipment": null,
+                "paymentId": null,
+                "lines": [
+                    {
+                        "lineId": "{{FakeOrdersClient.LineId:D}}",
+                        "productId": "{{FakeOrdersClient.ProductId:D}}",
+                        "variantId": "{{FakeOrdersClient.VariantId:D}}",
+                        "sourceDesignId": null,
+                        "frozenDesignId": null,
+                        "designVersion": null,
+                        "productName": "Playera Básica",
+                        "type": "Playera",
+                        "size": "S",
+                        "color": "Negro",
+                        "quantity": 1,
+                        "baseUnitPriceCents": 22000,
+                        "customizationUnitPriceCents": 0,
+                        "lineTotalCents": 22000
+                    }
+                ]
+            }
+            """);
+        response.Headers.ETag = new EntityTagHeaderValue("\"order-v1\"");
+
+        using var http = new HttpClient(new DelegateHandler((_, _) => Task.FromResult(response)))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+        var client = new OrdersHttpClient(new AuthenticatedApiExecutor(
+            new ApiHttpTransport(http), new StaticTokenProvider("admin-access-token")));
+
+        var resource = await client.GetOrderAsync(OrderId);
+        Assert.Equal("\"order-v1\"", resource.ETag);
+        Assert.Null(resource.Value.PaymentStatus);
+        Assert.Null(resource.Value.Delivery.Address);
+        Assert.Null(resource.Value.Shipment);
+        Assert.Null(resource.Value.Production.RequestedAt);
+        Assert.Single(resource.Value.Lines);
     }
 
     [Theory]
