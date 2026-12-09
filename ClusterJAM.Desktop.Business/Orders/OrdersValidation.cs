@@ -7,6 +7,7 @@ public static class OrdersValidation
     public const int MinPageSize = 1;
     public const int MaxPageSize = 100;
     public const int DefaultPageSize = 20;
+    public const int MaxArtifactDownloadBytes = 12 * 1024 * 1024;
 
     public static string? NormalizeStatusFilter(string? status)
     {
@@ -46,6 +47,22 @@ public static class OrdersValidation
         if (orderId == Guid.Empty)
         {
             throw new ArgumentException("El identificador del pedido es obligatorio.", nameof(orderId));
+        }
+    }
+
+    public static void ValidateLineId(Guid lineId)
+    {
+        if (lineId == Guid.Empty)
+        {
+            throw new ArgumentException("El identificador de la línea del pedido es obligatorio.", nameof(lineId));
+        }
+    }
+
+    public static void ValidateArtifactId(Guid artifactId)
+    {
+        if (artifactId == Guid.Empty)
+        {
+            throw new ArgumentException("El identificador del archivo de fabricación es obligatorio.", nameof(artifactId));
         }
     }
 }

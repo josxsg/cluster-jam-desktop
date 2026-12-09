@@ -53,6 +53,44 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
         return new VersionedResource<OrderDetail>(detail, RequireETag(response));
     }
 
+    public async Task<OrderManufacturing> GetLineManufacturingAsync(
+        Guid orderId,
+        Guid lineId,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<OrderManufacturingDto>(new ApiRequest
+        {
+            Method = HttpMethod.Get,
+            RelativeUri = $"api/v1/admin/orders/{orderId:D}/lines/{lineId:D}/manufacturing",
+            RouteTemplate = "/api/v1/admin/orders/{orderId}/lines/{lineId}/manufacturing",
+            ExpectedStatuses = OkOnly
+        }, cancellationToken).ConfigureAwait(false);
+
+        return MapManufacturing(response.Value, (int)response.StatusCode);
+    }
+
+    public async Task<OrderArtifactDownload> GetArtifactDownloadAsync(
+        Guid orderId,
+        Guid lineId,
+        Guid artifactId,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<OrderArtifactDownloadDto>(new ApiRequest
+        {
+            Method = HttpMethod.Get,
+            RelativeUri = $"api/v1/admin/orders/{orderId:D}/lines/{lineId:D}/artifacts/{artifactId:D}/download",
+            RouteTemplate = "/api/v1/admin/orders/{orderId}/lines/{lineId}/artifacts/{artifactId}/download",
+            ExpectedStatuses = OkOnly
+        }, cancellationToken).ConfigureAwait(false);
+
+        var statusCode = (int)response.StatusCode;
+        var dto = response.Value;
+        return new OrderArtifactDownload(
+            RequireGuid(dto.ArtifactId, statusCode),
+            RequireHttpsUri(dto.DownloadUrl, statusCode),
+            RequireTimestamp(dto.ExpiresAt, statusCode));
+    }
+
     private static string BuildListQuery(string? status, int page, int size)
     {
         var parameters = new List<string>(3)
@@ -164,6 +202,47 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
             RequireNonNegative(dto.CustomizationUnitPriceCents, statusCode),
             RequireNonNegative(dto.LineTotalCents, statusCode));
 
+    private static OrderManufacturing MapManufacturing(OrderManufacturingDto dto, int statusCode) =>
+        new(
+            RequireGuid(dto.OrderId, statusCode),
+            RequireGuid(dto.LineId, statusCode),
+            RequireGuid(dto.DesignId, statusCode),
+            RequirePositive(dto.DesignVersion, statusCode),
+            RequireText(dto.DesignRevision, statusCode),
+            RequireValue(dto.Previews, statusCode).Select(item => MapPreview(item, statusCode)).ToArray(),
+            RequireValue(dto.Originals, statusCode).Select(item => MapOriginal(item, statusCode)).ToArray(),
+            RequireValue(dto.Applications, statusCode).Select(item => MapApplication(item, statusCode)).ToArray());
+
+    private static OrderArtifactOriginal MapOriginal(OrderOriginalDto dto, int statusCode) =>
+        new(
+            RequireGuid(dto.ArtifactId, statusCode),
+            RequireText(dto.MimeType, statusCode),
+            RequirePositive(dto.SizeBytes, statusCode),
+            RequirePositive(dto.WidthPx, statusCode),
+            RequirePositive(dto.HeightPx, statusCode));
+
+    private static OrderArtifactPreview MapPreview(OrderPreviewDto dto, int statusCode) =>
+        new(
+            RequireGuid(dto.ArtifactId, statusCode),
+            RequireText(dto.Face, statusCode),
+            RequireText(dto.MimeType, statusCode),
+            RequirePositive(dto.SizeBytes, statusCode),
+            RequirePositive(dto.WidthPx, statusCode),
+            RequirePositive(dto.HeightPx, statusCode));
+
+    private static OrderManufacturingApplication MapApplication(
+        OrderManufacturingApplicationDto dto,
+        int statusCode) =>
+        new(
+            RequireGuid(dto.ApplicationId, statusCode),
+            RequireText(dto.Face, statusCode),
+            RequireText(dto.ZoneCode, statusCode),
+            RequireNonNegative(dto.XMm, statusCode),
+            RequireNonNegative(dto.YMm, statusCode),
+            RequirePositive(dto.WidthMm, statusCode),
+            RequirePositive(dto.HeightMm, statusCode),
+            RequireGuid(dto.OriginalArtifactId, statusCode));
+
     private static T RequireValue<T>(T? value, int statusCode) where T : class =>
         value ?? throw new ApiException("INVALID_RESPONSE", statusCode);
 
@@ -188,6 +267,29 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
 
     private static int RequirePositive(int? value, int statusCode) =>
         value is > 0 ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);
+
+    private static long RequirePositive(long? value, int statusCode) =>
+        value is > 0 ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);
+
+    private static decimal RequireNonNegative(decimal? value, int statusCode) =>
+        value is >= 0m ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);
+
+    private static decimal RequirePositive(decimal? value, int statusCode) =>
+        value is > 0m ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);
+
+    private static Uri RequireHttpsUri(string? value, int statusCode)
+    {
+        var text = RequireText(value, statusCode);
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps
+            || string.IsNullOrWhiteSpace(uri.Host)
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new ApiException("INVALID_RESPONSE", statusCode);
+        }
+        return uri;
+    }
 
     private static DateTimeOffset RequireTimestamp(DateTimeOffset? value, int statusCode) =>
         value ?? throw new ApiException("INVALID_RESPONSE", statusCode);

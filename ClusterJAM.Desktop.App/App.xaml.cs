@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
+using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
 using ClusterJAM.Desktop.App.ViewModels.Orders;
@@ -52,8 +53,10 @@ public partial class App : Application
             var catalogWorkspace = new CatalogWorkspaceViewModel(catalogService);
 
             IOrdersClient ordersClient = new OrdersHttpClient(authenticatedApi);
-            var ordersService = new OrdersService(ordersClient);
-            var ordersWorkspace = new OrdersWorkspaceViewModel(ordersService);
+            var ordersService = new OrdersService(ordersClient, mediaDownloader);
+            var ordersWorkspace = new OrdersWorkspaceViewModel(
+                ordersService,
+                new WpfOrderArtifactInteractionService());
 
             MainWindow = new MainWindow(new ShellViewModel(_authentication, catalogWorkspace, ordersWorkspace));
             MainWindow.Show();

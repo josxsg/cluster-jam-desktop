@@ -20,6 +20,8 @@ public sealed class OrdersContractTests
     [Theory]
     [InlineData("listOrders", "get", "/api/v1/admin/orders", 200)]
     [InlineData("getOrder", "get", "/api/v1/admin/orders/{orderId}", 200)]
+    [InlineData("getManufacturing", "get", "/api/v1/admin/orders/{orderId}/lines/{lineId}/manufacturing", 200)]
+    [InlineData("getArtifactDownload", "get", "/api/v1/admin/orders/{orderId}/lines/{lineId}/artifacts/{artifactId}/download", 200)]
     public async Task AdminOrdersReadOperationsMatchPinnedOpenApi(
         string scenario,
         string method,
@@ -74,7 +76,7 @@ public sealed class OrdersContractTests
             Assert.Equal("MXN", summary.Currency);
             Assert.True(summary.ProductionPending);
         }
-        else
+        else if (scenario == "getOrder")
         {
             var resource = await client.GetOrderAsync(OrderId);
             Assert.Equal("\"order-v6\"", resource.ETag);
@@ -97,6 +99,34 @@ public sealed class OrdersContractTests
             Assert.Equal(22000, line.BaseUnitPriceCents);
             Assert.Equal(7000, line.CustomizationUnitPriceCents);
             Assert.Equal(58000, line.LineTotalCents);
+        }
+        else if (scenario == "getManufacturing")
+        {
+            var manifest = await client.GetLineManufacturingAsync(OrderId, FakeOrdersClient.LineId);
+            Assert.Equal(OrderId, manifest.OrderId);
+            Assert.Equal(FakeOrdersClient.LineId, manifest.LineId);
+            Assert.Equal(FakeOrdersClient.DesignId, manifest.DesignId);
+            Assert.Equal(2, manifest.DesignVersion);
+            var app = Assert.Single(manifest.Applications);
+            Assert.Equal(ManufacturingFace.Front, app.Face);
+            Assert.Equal("pecho-centro", app.ZoneCode);
+            Assert.Equal(80.5m, app.XMm);
+            Assert.Equal(200m, app.WidthMm);
+            var original = Assert.Single(manifest.Originals);
+            Assert.Equal(FakeOrdersClient.OriginalArtifactId, original.ArtifactId);
+            Assert.Equal("image/png", original.MimeType);
+            var preview = Assert.Single(manifest.Previews);
+            Assert.Equal(FakeOrdersClient.PreviewArtifactId, preview.ArtifactId);
+            Assert.Equal(ManufacturingFace.Front, preview.Face);
+        }
+        else
+        {
+            var download = await client.GetArtifactDownloadAsync(
+                OrderId, FakeOrdersClient.LineId, FakeOrdersClient.OriginalArtifactId);
+            Assert.Equal(FakeOrdersClient.OriginalArtifactId, download.ArtifactId);
+            Assert.Equal(Uri.UriSchemeHttps, download.DownloadUrl.Scheme);
+            Assert.DoesNotContain("secret-token", download.ToString(), StringComparison.Ordinal);
+            Assert.Contains("[redacted]", download.ToString(), StringComparison.Ordinal);
         }
 
         Assert.NotNull(recordedDiagnostic);
@@ -304,6 +334,72 @@ public sealed class OrdersContractTests
         Assert.Equal(1, tokens.RefreshCount);
     }
 
+    [Theory]
+    [InlineData("http://storage.example/file.png")]
+    [InlineData("https://user:pass@storage.example/file.png")]
+    [InlineData("https://storage.example/file.png#fragment")]
+    [InlineData("/relative/path.png")]
+    public async Task ArtifactDownloadRejectsUnsafeDownloadUrls(string invalidUrl)
+    {
+        using var http = new HttpClient(new DelegateHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""
+            {
+                "artifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}",
+                "downloadUrl": "{{invalidUrl}}",
+                "expiresAt": "2026-12-10T10:00:00Z"
+            }
+            """))))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+        var client = new OrdersHttpClient(new AuthenticatedApiExecutor(
+            new ApiHttpTransport(http), new StaticTokenProvider("admin-access-token")));
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            client.GetArtifactDownloadAsync(OrderId, FakeOrdersClient.LineId, FakeOrdersClient.OriginalArtifactId));
+        Assert.Equal("INVALID_RESPONSE", error.Code);
+    }
+
+    [Fact]
+    public async Task SignedArtifactDownloadNeverSendsBearerTokenToStorageOrLogsSignedUrl()
+    {
+        var diagnostics = new List<HttpDiagnostic>();
+        AuthenticationHeaderValue? storageAuthorization = new AuthenticationHeaderValue("Bearer", "should-be-cleared");
+
+        using var apiHttp = new HttpClient(new DelegateHandler((request, _) =>
+        {
+            Assert.Equal("Bearer admin-access-token", request.Headers.Authorization?.ToString());
+            return Task.FromResult(BuildResponse("getArtifactDownload"));
+        }))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+
+        using var mediaHttp = new HttpClient(new DelegateHandler((request, _) =>
+        {
+            storageAuthorization = request.Headers.Authorization;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(FakeMediaDownloader.MinimalValidPng)
+            });
+        }));
+
+        var ordersClient = new OrdersHttpClient(new AuthenticatedApiExecutor(
+            new ApiHttpTransport(apiHttp, diagnostics: diagnostics.Add),
+            new StaticTokenProvider("admin-access-token")));
+        var mediaClient = new SignedMediaHttpClient(mediaHttp, diagnostics.Add);
+        var service = new OrdersService(ordersClient, mediaClient);
+
+        var bytes = await service.DownloadArtifactAsync(
+            OrderId, FakeOrdersClient.LineId, FakeOrdersClient.OriginalArtifactId);
+
+        Assert.Equal(FakeMediaDownloader.MinimalValidPng, bytes);
+        Assert.Null(storageAuthorization);
+        Assert.Equal(2, diagnostics.Count);
+        Assert.Equal("/api/v1/admin/orders/{orderId}/lines/{lineId}/artifacts/{artifactId}/download", diagnostics[0].Route);
+        Assert.Equal("/storage/signed-media", diagnostics[1].Route);
+        Assert.DoesNotContain(diagnostics, d => d.Route.Contains("secret-token", StringComparison.Ordinal));
+    }
+
     private static JsonDocument LoadSpec()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Contracts", "orders.v1.json");
@@ -311,10 +407,68 @@ public sealed class OrdersContractTests
     }
 
     private static string ExpandPath(string openApiPath) =>
-        openApiPath.Replace("{orderId}", OrderId.ToString("D"), StringComparison.Ordinal);
+        openApiPath
+            .Replace("{orderId}", OrderId.ToString("D"), StringComparison.Ordinal)
+            .Replace("{lineId}", FakeOrdersClient.LineId.ToString("D"), StringComparison.Ordinal)
+            .Replace("{artifactId}", FakeOrdersClient.OriginalArtifactId.ToString("D"), StringComparison.Ordinal);
 
     private static HttpResponseMessage BuildResponse(string scenario, bool includeETag = true)
     {
+        if (scenario == "getManufacturing")
+        {
+            return JsonResponse(HttpStatusCode.OK, $$"""
+                {
+                    "orderId": "{{OrderId:D}}",
+                    "lineId": "{{FakeOrdersClient.LineId:D}}",
+                    "designId": "{{FakeOrdersClient.DesignId:D}}",
+                    "designVersion": 2,
+                    "designRevision": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                    "previews": [
+                        {
+                            "artifactId": "{{FakeOrdersClient.PreviewArtifactId:D}}",
+                            "face": "FRENTE",
+                            "mimeType": "image/png",
+                            "sizeBytes": 245000,
+                            "widthPx": 1200,
+                            "heightPx": 1400
+                        }
+                    ],
+                    "originals": [
+                        {
+                            "artifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}",
+                            "mimeType": "image/png",
+                            "sizeBytes": 2150000,
+                            "widthPx": 1800,
+                            "heightPx": 1800
+                        }
+                    ],
+                    "applications": [
+                        {
+                            "applicationId": "{{FakeOrdersClient.ApplicationId:D}}",
+                            "face": "FRENTE",
+                            "zoneCode": "pecho-centro",
+                            "xMm": 80.5,
+                            "yMm": 100,
+                            "widthMm": 200,
+                            "heightMm": 200,
+                            "originalArtifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}"
+                        }
+                    ]
+                }
+                """);
+        }
+
+        if (scenario == "getArtifactDownload")
+        {
+            return JsonResponse(HttpStatusCode.OK, $$"""
+                {
+                    "artifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}",
+                    "downloadUrl": "https://storage.clusterjam.example/signed/original?token=secret-token",
+                    "expiresAt": "{{DateTimeOffset.UtcNow.AddMinutes(5):O}}"
+                }
+                """);
+        }
+
         if (scenario == "listOrders")
         {
             return JsonResponse(HttpStatusCode.OK, $$"""

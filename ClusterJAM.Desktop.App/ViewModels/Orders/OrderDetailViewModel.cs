@@ -14,6 +14,7 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _loadCts;
     private long _requestVersion;
     private OrderDetail? _order;
+    private OrderLineRowViewModel? _selectedLine;
     private string? _etag;
     private string _errorMessage = "";
     private bool _isBusy;
@@ -27,9 +28,13 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
 
         BackCommand = new RelayCommand(_ => BackRequested?.Invoke(this, EventArgs.Empty));
         ReloadCommand = new AsyncRelayCommand(LoadAsync, () => !IsBusy, HandleError);
+        OpenManufacturingCommand = new RelayCommand(
+            _ => RequestOpenManufacturing(),
+            () => !IsBusy && Order is not null && SelectedLine is not null);
     }
 
     public event EventHandler? BackRequested;
+    public event EventHandler<(OrderDetail Order, OrderLineItem Line)>? LineManufacturingRequested;
 
     public Guid OrderId => _orderId;
 
@@ -48,6 +53,23 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand ReloadCommand
     {
         get;
+    }
+
+    public RelayCommand OpenManufacturingCommand
+    {
+        get;
+    }
+
+    public OrderLineRowViewModel? SelectedLine
+    {
+        get => _selectedLine;
+        set
+        {
+            if (SetProperty(ref _selectedLine, value))
+            {
+                OpenManufacturingCommand.NotifyCanExecuteChanged();
+            }
+        }
     }
 
     public OrderDetail? Order
@@ -83,6 +105,7 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
             {
                 OnPropertyChanged(nameof(IsIdle));
                 ReloadCommand.NotifyCanExecuteChanged();
+                OpenManufacturingCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -240,12 +263,16 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
             }
 
             ETag = resource.ETag;
+            var previousLineId = SelectedLine?.LineId;
             Lines.Clear();
             foreach (var line in resource.Value.Lines)
             {
                 Lines.Add(new OrderLineRowViewModel(line));
             }
             Order = resource.Value;
+            SelectedLine = previousLineId is { } lineId
+                ? Lines.FirstOrDefault(row => row.LineId == lineId) ?? Lines.FirstOrDefault()
+                : Lines.FirstOrDefault();
         }
         catch (OperationCanceledException) when (loadCts.IsCancellationRequested || lifetimeToken.IsCancellationRequested)
         {
@@ -291,6 +318,7 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
             _lifetime = new CancellationTokenSource();
         }
         Lines.Clear();
+        SelectedLine = null;
         ETag = null;
         Order = null;
         ErrorMessage = "";
@@ -321,6 +349,15 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasShipment));
         OnPropertyChanged(nameof(ShipmentDetailsSummary));
         OnPropertyChanged(nameof(ProductionTimelineSummary));
+        OpenManufacturingCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RequestOpenManufacturing()
+    {
+        if (Order is { } order && SelectedLine is { } row)
+        {
+            LineManufacturingRequested?.Invoke(this, (order, row.Line));
+        }
     }
 
     private static string FormatDateTime(DateTimeOffset value) =>
