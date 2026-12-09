@@ -171,8 +171,11 @@ $candidate = (Get-ChildItem artifacts/package/installer -Filter *.exe).FullName
 The smoke test refuses to touch an existing Cluster JAM installation. It checks
 installation, upgrade, registered version, all payload hashes, WPF startup and
 uninstall. It points DOTNET_ROOT at a nonexistent location; this is a useful
-self-contained smoke check, **not equivalent to acceptance on a clean VM without
-.NET**. That VM check remains required before enabling distribution.
+self-contained smoke check, **not equivalent to acceptance on a separate Windows
+machine without the required runtime**. A physical PC can provide that acceptance;
+a VM is not mandatory. The repository owner reported a successful Windows 11
+installation/start/reopen/uninstall test without any .NET installation request;
+see [the manual acceptance record and its limits](quality/windows-install-acceptance.md).
 
 PR builds upload the unsigned candidate EXE, SHA-256 checksum, manifest and smoke
 result as an Actions artifact for 14 days. The baseline installer is only an
@@ -186,8 +189,8 @@ certificates, credentials, logs and test tools are not packaged.
 ## Manual release activation
 
 The `Desktop release` workflow is manual and only accepts `main`. Before enabling
-it, complete clean-VM acceptance, set the three Sonar settings above, require PR
-checks/review on `main`, and configure the **desktop-release** GitHub environment
+it, review the separate-Windows acceptance record, set the three Sonar settings
+above, require PR checks/review on `main`, and configure the **desktop-release** GitHub environment
 with required reviewers and a branch restriction to `main`. Check that the repo
 plan supports those environment protections. Then set DESKTOP_RELEASE_ENABLED to
 true. No release is activated by a normal PR or push.
