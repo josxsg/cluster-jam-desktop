@@ -27,6 +27,7 @@
                            FontSize="12" Margin="0,4,0,0" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Colores y tipos" Command="{Binding ManageReferencesCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Abrir detalle" Command="{Binding OpenDetailCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Nuevo producto" Command="{Binding NewProductCommand}"

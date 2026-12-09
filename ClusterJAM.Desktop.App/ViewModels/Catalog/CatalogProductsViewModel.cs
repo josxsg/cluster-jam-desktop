@@ -47,10 +47,12 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
         ClearFiltersCommand = new RelayCommand(_ => ClearFilters(), () => HasActiveFilters);
         OpenDetailCommand = new RelayCommand(_ => RequestOpenDetail(), () => SelectedProduct is not null && !IsBusy);
         NewProductCommand = new RelayCommand(_ => RequestNewProduct(), () => !IsBusy);
+        ManageReferencesCommand = new RelayCommand(_ => RequestManageReferences(), () => !IsBusy);
     }
 
     public event EventHandler<CatalogProduct>? ProductDetailRequested;
     public event EventHandler? CreateProductRequested;
+    public event EventHandler? ManageReferencesRequested;
 
     public ObservableCollection<CatalogProductRowViewModel> FilteredProducts { get; } = [];
 
@@ -85,6 +87,11 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
     }
 
     public RelayCommand NewProductCommand
+    {
+        get;
+    }
+
+    public RelayCommand ManageReferencesCommand
     {
         get;
     }
@@ -348,6 +355,13 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
 
     public void ShowInfo(string message) => InfoMessage = message;
 
+    public void ApplyUpdatedReferences(CatalogReferences references)
+    {
+        _references = references;
+        RebuildTypeFilterOptions(references);
+        ApplyFilters();
+    }
+
     public void UpsertProduct(CatalogProduct product)
     {
         var updated = false;
@@ -504,6 +518,8 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
 
     private void RequestNewProduct() => CreateProductRequested?.Invoke(this, EventArgs.Empty);
 
+    private void RequestManageReferences() => ManageReferencesRequested?.Invoke(this, EventArgs.Empty);
+
     private void HandleError(Exception error)
     {
         if (error is OperationCanceledException && _sessionCts.IsCancellationRequested)
@@ -525,6 +541,7 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
         ClearFiltersCommand.NotifyCanExecuteChanged();
         OpenDetailCommand.NotifyCanExecuteChanged();
         NewProductCommand.NotifyCanExecuteChanged();
+        ManageReferencesCommand.NotifyCanExecuteChanged();
     }
 
     public void Dispose()

@@ -8,6 +8,7 @@ public static partial class CatalogValidation
 {
     public const int MinReferenceId = 1;
     public const int MaxReferenceId = 32767;
+    public const int MaxReferenceNameLength = 40;
     public const int MaxProductNameLength = 120;
     public const int MaxProductDescriptionLength = 2000;
     public const long MinPriceCents = 1;
@@ -39,6 +40,38 @@ public static partial class CatalogValidation
             throw new ArgumentException($"El identificador de {fieldLabel} no es válido.");
         }
         return id;
+    }
+
+    public static string ReferenceName(string? value, string fieldLabel)
+    {
+        var trimmed = value?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            throw new ArgumentException($"Escribe el nombre del {fieldLabel}.");
+        }
+        if (trimmed.Length > MaxReferenceNameLength)
+        {
+            throw new ArgumentException($"El nombre no puede superar {MaxReferenceNameLength} caracteres.");
+        }
+        if (!ProductNameRegex().IsMatch(trimmed))
+        {
+            throw new ArgumentException("El nombre contiene caracteres de control no permitidos.");
+        }
+        return trimmed;
+    }
+
+    public static string ColorHex(string? value)
+    {
+        var trimmed = value?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            throw new ArgumentException("Escribe el código hexadecimal del color (ejemplo: #FF5733).");
+        }
+        if (!ColorHexRegex().IsMatch(trimmed))
+        {
+            throw new ArgumentException("El color debe usar formato hexadecimal #RRGGBB (ejemplo: #FF5733).");
+        }
+        return trimmed.ToUpperInvariant();
     }
 
     public static string ProductName(string? value)
@@ -354,4 +387,7 @@ public static partial class CatalogValidation
 
     [GeneratedRegex("^[A-Z0-9][A-Z0-9_.-]{0,59}$", RegexOptions.CultureInvariant)]
     private static partial Regex SkuRegex();
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ColorHexRegex();
 }

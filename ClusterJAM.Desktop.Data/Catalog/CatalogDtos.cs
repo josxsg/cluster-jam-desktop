@@ -1,5 +1,9 @@
 namespace ClusterJAM.Desktop.Data.Catalog;
 
+internal sealed record ColorInputDto(string Name, string Hex);
+
+internal sealed record GarmentTypeInputDto(string Name);
+
 internal sealed record CreateProductRequestDto(int TypeId, string Name, string? Description);
 
 internal sealed record EditProductRequestDto(int TypeId, string Name, string? Description, string Status);

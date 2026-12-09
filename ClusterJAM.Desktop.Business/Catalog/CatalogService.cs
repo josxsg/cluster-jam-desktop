@@ -53,6 +53,70 @@ public sealed class CatalogService(
         }
     }
 
+    public Task<VersionedResource<CatalogColorRef>> GetColorAsync(
+        int colorId,
+        CancellationToken cancellationToken = default) =>
+        client.GetColorAsync(CatalogValidation.ReferenceId(colorId, "color"), cancellationToken);
+
+    public async Task<VersionedResource<CatalogColorRef>> CreateColorAsync(
+        string name,
+        string hex,
+        CancellationToken cancellationToken = default)
+    {
+        var input = new ColorInput(
+            CatalogValidation.ReferenceName(name, "color"),
+            CatalogValidation.ColorHex(hex));
+        var created = await client.CreateColorAsync(input, cancellationToken).ConfigureAwait(false);
+        InvalidateReferencesCache();
+        return created;
+    }
+
+    public async Task<VersionedResource<CatalogColorRef>> EditColorAsync(
+        int colorId,
+        string ifMatch,
+        string name,
+        string hex,
+        CancellationToken cancellationToken = default)
+    {
+        var validId = CatalogValidation.ReferenceId(colorId, "color");
+        var etag = CatalogValidation.RequiredETag(ifMatch);
+        var input = new ColorInput(
+            CatalogValidation.ReferenceName(name, "color"),
+            CatalogValidation.ColorHex(hex));
+        var updated = await client.EditColorAsync(validId, etag, input, cancellationToken).ConfigureAwait(false);
+        InvalidateReferencesCache();
+        return updated;
+    }
+
+    public Task<VersionedResource<CatalogTypeRef>> GetTypeAsync(
+        int typeId,
+        CancellationToken cancellationToken = default) =>
+        client.GetTypeAsync(CatalogValidation.ReferenceId(typeId, "tipo de prenda"), cancellationToken);
+
+    public async Task<VersionedResource<CatalogTypeRef>> CreateTypeAsync(
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        var input = new GarmentTypeInput(CatalogValidation.ReferenceName(name, "tipo de prenda"));
+        var created = await client.CreateTypeAsync(input, cancellationToken).ConfigureAwait(false);
+        InvalidateReferencesCache();
+        return created;
+    }
+
+    public async Task<VersionedResource<CatalogTypeRef>> EditTypeAsync(
+        int typeId,
+        string ifMatch,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        var validId = CatalogValidation.ReferenceId(typeId, "tipo de prenda");
+        var etag = CatalogValidation.RequiredETag(ifMatch);
+        var input = new GarmentTypeInput(CatalogValidation.ReferenceName(name, "tipo de prenda"));
+        var updated = await client.EditTypeAsync(validId, etag, input, cancellationToken).ConfigureAwait(false);
+        InvalidateReferencesCache();
+        return updated;
+    }
+
     public Task<PagedResult<CatalogProduct>> ListProductsAsync(
         int limit = 20,
         Guid? after = null,

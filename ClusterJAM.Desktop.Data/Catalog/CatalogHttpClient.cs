@@ -36,6 +36,110 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
         return new CatalogReferences(types, sizes, colors);
     }
 
+    public async Task<VersionedResource<CatalogColorRef>> GetColorAsync(
+        int colorId,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<ColorDto>(new ApiRequest
+        {
+            Method = HttpMethod.Get,
+            RelativeUri = string.Create(CultureInfo.InvariantCulture, $"api/v1/admin/colors/{colorId}"),
+            RouteTemplate = "/api/v1/admin/colors/{colorId}",
+            ExpectedStatuses = OkOnly
+        }, cancellationToken).ConfigureAwait(false);
+
+        return new VersionedResource<CatalogColorRef>(MapColor(response.Value), RequireETag(response));
+    }
+
+    public async Task<VersionedResource<CatalogColorRef>> CreateColorAsync(
+        ColorInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var body = new ColorInputDto(input.Name, input.Hex);
+        var response = await api.SendAsync<ColorDto>(new ApiRequest
+        {
+            Method = HttpMethod.Post,
+            RelativeUri = "api/v1/admin/colors",
+            RouteTemplate = "/api/v1/admin/colors",
+            ExpectedStatuses = CreatedOnly,
+            ContentFactory = ApiRequest.JsonBody(body)
+        }, cancellationToken).ConfigureAwait(false);
+
+        return new VersionedResource<CatalogColorRef>(MapColor(response.Value), RequireETag(response));
+    }
+
+    public async Task<VersionedResource<CatalogColorRef>> EditColorAsync(
+        int colorId,
+        string ifMatch,
+        ColorInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var body = new ColorInputDto(input.Name, input.Hex);
+        var response = await api.SendAsync<ColorDto>(new ApiRequest
+        {
+            Method = HttpMethod.Patch,
+            RelativeUri = string.Create(CultureInfo.InvariantCulture, $"api/v1/admin/colors/{colorId}"),
+            RouteTemplate = "/api/v1/admin/colors/{colorId}",
+            ExpectedStatuses = OkOnly,
+            IfMatch = ifMatch,
+            ContentFactory = ApiRequest.JsonBody(body)
+        }, cancellationToken).ConfigureAwait(false);
+
+        return new VersionedResource<CatalogColorRef>(MapColor(response.Value), RequireETag(response));
+    }
+
+    public async Task<VersionedResource<CatalogTypeRef>> GetTypeAsync(
+        int typeId,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<TypeDto>(new ApiRequest
+        {
+            Method = HttpMethod.Get,
+            RelativeUri = string.Create(CultureInfo.InvariantCulture, $"api/v1/admin/types/{typeId}"),
+            RouteTemplate = "/api/v1/admin/types/{typeId}",
+            ExpectedStatuses = OkOnly
+        }, cancellationToken).ConfigureAwait(false);
+
+        return new VersionedResource<CatalogTypeRef>(MapType(response.Value), RequireETag(response));
+    }
+
+    public async Task<VersionedResource<CatalogTypeRef>> CreateTypeAsync(
+        GarmentTypeInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var body = new GarmentTypeInputDto(input.Name);
+        var response = await api.SendAsync<TypeDto>(new ApiRequest
+        {
+            Method = HttpMethod.Post,
+            RelativeUri = "api/v1/admin/types",
+            RouteTemplate = "/api/v1/admin/types",
+            ExpectedStatuses = CreatedOnly,
+            ContentFactory = ApiRequest.JsonBody(body)
+        }, cancellationToken).ConfigureAwait(false);
+
+        return new VersionedResource<CatalogTypeRef>(MapType(response.Value), RequireETag(response));
+    }
+
+    public async Task<VersionedResource<CatalogTypeRef>> EditTypeAsync(
+        int typeId,
+        string ifMatch,
+        GarmentTypeInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var body = new GarmentTypeInputDto(input.Name);
+        var response = await api.SendAsync<TypeDto>(new ApiRequest
+        {
+            Method = HttpMethod.Patch,
+            RelativeUri = string.Create(CultureInfo.InvariantCulture, $"api/v1/admin/types/{typeId}"),
+            RouteTemplate = "/api/v1/admin/types/{typeId}",
+            ExpectedStatuses = OkOnly,
+            IfMatch = ifMatch,
+            ContentFactory = ApiRequest.JsonBody(body)
+        }, cancellationToken).ConfigureAwait(false);
+
+        return new VersionedResource<CatalogTypeRef>(MapType(response.Value), RequireETag(response));
+    }
+
     public async Task<PagedResult<CatalogProduct>> ListProductsAsync(
         int limit = 20,
         Guid? after = null,
