@@ -169,6 +169,134 @@ public sealed class OrdersServiceTests
         Assert.Equal(2, fake.DownloadLinkCalls.Count);
     }
 
+    [Fact]
+    public async Task FulfillmentValidatesPreconditionsTargetStatusesAndShipmentInputs()
+    {
+        var fake = new FakeOrdersClient();
+        var service = new OrdersService(fake);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ChangeOrderStatusAsync(FakeOrdersClient.OrderId, " ", OrderStatus.Production));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ChangeOrderStatusAsync(FakeOrdersClient.OrderId, "\"v1\"", OrderStatus.Confirmed));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ChangeOrderStatusAsync(FakeOrdersClient.OrderId, "\"v1\"", OrderStatus.PendingPayment));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ChangeOrderStatusAsync(FakeOrdersClient.OrderId, "\"v1\"", OrderStatus.Cancelled));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.DispatchShipmentAsync(FakeOrdersClient.OrderId, "\"v1\"", "", "TRACK-1"));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.DispatchShipmentAsync(FakeOrdersClient.OrderId, "\"v1\"", "!!!invalid!!!", "TRACK-1"));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.DispatchShipmentAsync(FakeOrdersClient.OrderId, "\"v1\"", "Estafeta", ""));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.DispatchShipmentAsync(FakeOrdersClient.OrderId, "\"v1\"", "Estafeta", "bad tracking with spaces"));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ConfirmShipmentDeliveryAsync(FakeOrdersClient.OrderId, ""));
+
+        Assert.Empty(fake.StatusChangeCalls);
+        Assert.Empty(fake.DispatchCalls);
+        Assert.Empty(fake.DeliveryCalls);
+
+        var statusResult = await service.ChangeOrderStatusAsync(FakeOrdersClient.OrderId, " \"v3\" ", " produccion ");
+        Assert.True(statusResult.AcceptedPending);
+        Assert.Equal("\"v3\"", fake.StatusChangeCalls.Single().IfMatch);
+        Assert.Equal(OrderStatus.Production, fake.StatusChangeCalls.Single().TargetStatus);
+
+        var dispatchResult = await service.DispatchShipmentAsync(
+            FakeOrdersClient.OrderId, "\"v4\"", "  Estafeta Express  ", "  EST-123_45.6  ");
+        Assert.Equal("Estafeta Express", dispatchResult.Value.Shipment?.Carrier);
+        Assert.Equal("ShipmentDispatchInput[redacted]", fake.DispatchCalls.Single().Input.ToString());
+
+        var deliveryResult = await service.ConfirmShipmentDeliveryAsync(FakeOrdersClient.OrderId, "\"v7\"");
+        Assert.Equal(OrderStatus.Delivered, deliveryResult.Value.Status);
+    }
+
+    [Fact]
+    public void FulfillmentPolicyEnforcesExactPaidAndDeliveryModeTransitions()
+    {
+        var pickupBase = FakeOrdersClient.CreateSamplePickupDetail();
+        var shippingBase = FakeOrdersClient.CreateSampleShippingDetail();
+
+        // Unpaid, incomplete saga, or pending cancellation never expose actions.
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                PaymentStatus = OrderPaymentStatus.Pending
+            }));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                SagaStep = "RESERVADO"
+            }));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                CancellationPending = true
+            }));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                Status = OrderStatus.PendingPayment
+            }));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                Status = OrderStatus.Cancelled
+            }));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                Status = OrderStatus.Delivered
+            }));
+
+        // Pickup progression: Confirmed -> Production -> Ready -> Delivered.
+        Assert.Equal(OrderFulfillmentAction.StartProduction,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                ProductionPending = true
+            }));
+        Assert.Equal(OrderFulfillmentAction.MarkReady,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                Status = OrderStatus.Production
+            }));
+        Assert.Equal(OrderFulfillmentAction.MarkPickupDelivered,
+            OrderFulfillmentPolicy.GetAvailableAction(pickupBase with
+            {
+                Status = OrderStatus.Ready
+            }));
+
+        // Shipping progression at Ready: null/Pending -> DispatchShipment, Dispatched -> ConfirmShipmentDelivery, Delivered -> None.
+        Assert.Equal(OrderFulfillmentAction.DispatchShipment,
+            OrderFulfillmentPolicy.GetAvailableAction(shippingBase with
+            {
+                Shipment = null
+            }));
+        Assert.Equal(OrderFulfillmentAction.DispatchShipment,
+            OrderFulfillmentPolicy.GetAvailableAction(shippingBase with
+            {
+                Shipment = new OrderShipmentProgress(OrderShipmentState.Pending, null, null, null, null)
+            }));
+        Assert.Equal(OrderFulfillmentAction.ConfirmShipmentDelivery,
+            OrderFulfillmentPolicy.GetAvailableAction(shippingBase));
+        Assert.Equal(OrderFulfillmentAction.None,
+            OrderFulfillmentPolicy.GetAvailableAction(shippingBase with
+            {
+                Shipment = shippingBase.Shipment! with
+                {
+                    State = OrderShipmentState.Delivered
+                }
+            }));
+
+        Assert.Equal(OrderStatus.Production, OrderFulfillmentPolicy.TargetStatusFor(OrderFulfillmentAction.StartProduction));
+        Assert.Equal(OrderStatus.Ready, OrderFulfillmentPolicy.TargetStatusFor(OrderFulfillmentAction.MarkReady));
+        Assert.Equal(OrderStatus.Delivered, OrderFulfillmentPolicy.TargetStatusFor(OrderFulfillmentAction.MarkPickupDelivered));
+        Assert.Null(OrderFulfillmentPolicy.TargetStatusFor(OrderFulfillmentAction.DispatchShipment));
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;

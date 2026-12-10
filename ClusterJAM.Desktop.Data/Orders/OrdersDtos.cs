@@ -541,3 +541,11 @@ internal sealed class OrderArtifactDownloadDto
         get; set;
     }
 }
+
+internal sealed record ProductionStatusRequestDto(string Status);
+
+internal sealed record ShipmentDispatchRequestDto(string Carrier, string TrackingNumber);
+
+internal sealed class ShipmentDeliveryRequestDto
+{
+}

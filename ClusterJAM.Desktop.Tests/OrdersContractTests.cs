@@ -22,6 +22,10 @@ public sealed class OrdersContractTests
     [InlineData("getOrder", "get", "/api/v1/admin/orders/{orderId}", 200)]
     [InlineData("getManufacturing", "get", "/api/v1/admin/orders/{orderId}/lines/{lineId}/manufacturing", 200)]
     [InlineData("getArtifactDownload", "get", "/api/v1/admin/orders/{orderId}/lines/{lineId}/artifacts/{artifactId}/download", 200)]
+    [InlineData("requestProduction", "patch", "/api/v1/admin/orders/{orderId}/status", 202)]
+    [InlineData("markReady", "patch", "/api/v1/admin/orders/{orderId}/status", 200)]
+    [InlineData("dispatchShipment", "post", "/api/v1/admin/orders/{orderId}/shipment", 200)]
+    [InlineData("confirmDelivery", "post", "/api/v1/admin/orders/{orderId}/shipment/delivery", 200)]
     public async Task AdminOrdersReadOperationsMatchPinnedOpenApi(
         string scenario,
         string method,
@@ -38,7 +42,7 @@ public sealed class OrdersContractTests
         Assert.True(operation.GetProperty("responses").TryGetProperty(status.ToString(), out _));
 
         HttpDiagnostic? recordedDiagnostic = null;
-        var handler = new DelegateHandler((request, _) =>
+        var handler = new DelegateHandler(async (request, token) =>
         {
             Assert.Equal(method, request.Method.Method.ToLowerInvariant());
             Assert.Equal(ExpandPath(openApiPath), request.RequestUri!.AbsolutePath);
@@ -50,8 +54,31 @@ public sealed class OrdersContractTests
             {
                 Assert.Equal("?page=1&size=25&status=CONFIRMADO", request.RequestUri.Query);
             }
+            else if (scenario is "requestProduction" or "markReady" or "dispatchShipment" or "confirmDelivery")
+            {
+                Assert.Equal("\"order-v5\"", request.Headers.GetValues("If-Match").Single());
+                var bodyText = await request.Content!.ReadAsStringAsync(token);
+                using var doc = JsonDocument.Parse(bodyText);
+                if (scenario == "requestProduction")
+                {
+                    Assert.Equal("PRODUCCION", doc.RootElement.GetProperty("status").GetString());
+                }
+                else if (scenario == "markReady")
+                {
+                    Assert.Equal("LISTO", doc.RootElement.GetProperty("status").GetString());
+                }
+                else if (scenario == "dispatchShipment")
+                {
+                    Assert.Equal("Estafeta", doc.RootElement.GetProperty("carrier").GetString());
+                    Assert.Equal("EST-998877", doc.RootElement.GetProperty("trackingNumber").GetString());
+                }
+                else
+                {
+                    Assert.Empty(doc.RootElement.EnumerateObject());
+                }
+            }
 
-            return Task.FromResult(BuildResponse(scenario));
+            return BuildResponse(scenario);
         });
 
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://clusterjam.example/") };
@@ -119,7 +146,7 @@ public sealed class OrdersContractTests
             Assert.Equal(FakeOrdersClient.PreviewArtifactId, preview.ArtifactId);
             Assert.Equal(ManufacturingFace.Front, preview.Face);
         }
-        else
+        else if (scenario == "getArtifactDownload")
         {
             var download = await client.GetArtifactDownloadAsync(
                 OrderId, FakeOrdersClient.LineId, FakeOrdersClient.OriginalArtifactId);
@@ -127,6 +154,33 @@ public sealed class OrdersContractTests
             Assert.Equal(Uri.UriSchemeHttps, download.DownloadUrl.Scheme);
             Assert.DoesNotContain("secret-token", download.ToString(), StringComparison.Ordinal);
             Assert.Contains("[redacted]", download.ToString(), StringComparison.Ordinal);
+        }
+        else if (scenario == "requestProduction")
+        {
+            var result = await client.ChangeOrderStatusAsync(OrderId, "\"order-v5\"", OrderStatus.Production);
+            Assert.True(result.AcceptedPending);
+            Assert.Equal("\"order-v6\"", result.ETag);
+            Assert.Equal(OrderId, result.Order.OrderId);
+        }
+        else if (scenario == "markReady")
+        {
+            var result = await client.ChangeOrderStatusAsync(OrderId, "\"order-v5\"", OrderStatus.Ready);
+            Assert.False(result.AcceptedPending);
+            Assert.Equal("\"order-v6\"", result.ETag);
+            Assert.Equal(OrderStatus.Ready, result.Order.Status);
+        }
+        else if (scenario == "dispatchShipment")
+        {
+            var result = await client.DispatchShipmentAsync(
+                OrderId, "\"order-v5\"", new ShipmentDispatchInput("Estafeta", "EST-998877"));
+            Assert.Equal("\"order-v6\"", result.ETag);
+            Assert.Equal(OrderShipmentState.Dispatched, result.Value.Shipment?.State);
+        }
+        else
+        {
+            var result = await client.ConfirmShipmentDeliveryAsync(OrderId, "\"order-v5\"");
+            Assert.Equal("\"order-v6\"", result.ETag);
+            Assert.Equal(OrderId, result.Value.OrderId);
         }
 
         Assert.NotNull(recordedDiagnostic);
@@ -400,6 +454,37 @@ public sealed class OrdersContractTests
         Assert.DoesNotContain(diagnostics, d => d.Route.Contains("secret-token", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task FulfillmentMutationsNeverAutoRetryOnUnauthorized()
+    {
+        var callCount = 0;
+        using var http = new HttpClient(new DelegateHandler((_, _) =>
+        {
+            callCount++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("""{"code":"UNAUTHORIZED"}""",
+                    Encoding.UTF8, "application/problem+json")
+            });
+        }))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+
+        var tokens = new RefreshingTokenProvider("expired-token", "fresh-token");
+        var client = new OrdersHttpClient(new AuthenticatedApiExecutor(new ApiHttpTransport(http), tokens));
+
+        await Assert.ThrowsAsync<ApiException>(() =>
+            client.ChangeOrderStatusAsync(OrderId, "\"order-v5\"", OrderStatus.Ready));
+        await Assert.ThrowsAsync<ApiException>(() =>
+            client.DispatchShipmentAsync(OrderId, "\"order-v5\"", new ShipmentDispatchInput("DHL", "DHL-123")));
+        await Assert.ThrowsAsync<ApiException>(() =>
+            client.ConfirmShipmentDeliveryAsync(OrderId, "\"order-v5\""));
+
+        Assert.Equal(3, callCount);
+        Assert.Equal(0, tokens.RefreshCount);
+    }
+
     private static JsonDocument LoadSpec()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Contracts", "orders.v1.json");
@@ -492,7 +577,8 @@ public sealed class OrdersContractTests
                 """);
         }
 
-        var response = JsonResponse(HttpStatusCode.OK, $$"""
+        var responseStatus = scenario == "requestProduction" ? HttpStatusCode.Accepted : HttpStatusCode.OK;
+        var response = JsonResponse(responseStatus, $$"""
             {
                 "orderId": "{{OrderId:D}}",
                 "folio": "JAM-000125",

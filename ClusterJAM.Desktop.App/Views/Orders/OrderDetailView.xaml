@@ -176,6 +176,95 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Operational fulfillment card -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Gestión operativa del pedido" FontSize="15" FontWeight="SemiBold"
+                                   Margin="0,0,0,8" />
+                        <TextBlock Text="{Binding FulfillmentGuidanceText}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,0,0,12" />
+
+                        <!-- Success banner -->
+                        <Border Background="{StaticResource BrandAccentSoftBrush}"
+                                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="12,10" Margin="0,0,0,12"
+                                Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                            <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
+                                       FontSize="13" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+
+                        <!-- Stale ETag banner -->
+                        <Border Background="{StaticResource ErrorSurfaceBrush}"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                Padding="12,10" Margin="0,0,0,12"
+                                Visibility="{Binding ShowStaleBanner, Converter={StaticResource VisibleWhenTrue}}">
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="Recargar versión actual"
+                                        Command="{Binding ReloadCommand}" Style="{StaticResource DangerButton}"
+                                        Padding="12,6" Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" />
+                                <TextBlock Text="Este pedido fue actualizado en el servidor. Recarga la versión vigente antes de volver a intentar."
+                                           Foreground="{StaticResource ErrorTextBrush}" FontSize="13" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Single valid status transition action (Confirmado -> Producción -> Listo -> Entregado en tienda) -->
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding ShowStatusTransitionButton, Converter={StaticResource VisibleWhenTrue}}">
+                            <Button Content="{Binding StatusTransitionButtonLabel}"
+                                    Command="{Binding AdvanceStatusCommand}"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Padding="16,10" Margin="0" />
+                        </StackPanel>
+
+                        <!-- Carrier dispatch form (Listo + Envío sin despacho) -->
+                        <StackPanel Visibility="{Binding ShowShipmentDispatchForm, Converter={StaticResource VisibleWhenTrue}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <Label Content="Paquetería *" Target="{Binding ElementName=CarrierInput}"
+                                           Padding="0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBox x:Name="CarrierInput"
+                                             Text="{Binding Carrier, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                             Margin="0,4,0,2" AutomationProperties.Name="Paquetería" />
+                                    <TextBlock Style="{StaticResource FieldErrorText}"
+                                               Text="{Binding (Validation.Errors), ElementName=CarrierInput, Converter={StaticResource FirstValidationError}}"
+                                               Visibility="{Binding (Validation.HasError), ElementName=CarrierInput, Converter={StaticResource VisibleWhenTrue}}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <Label Content="Número de guía *" Target="{Binding ElementName=TrackingNumberInput}"
+                                           Padding="0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBox x:Name="TrackingNumberInput"
+                                             Text="{Binding TrackingNumber, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                             Margin="0,4,0,2" AutomationProperties.Name="Número de guía" />
+                                    <TextBlock Style="{StaticResource FieldErrorText}"
+                                               Text="{Binding (Validation.Errors), ElementName=TrackingNumberInput, Converter={StaticResource FirstValidationError}}"
+                                               Visibility="{Binding (Validation.HasError), ElementName=TrackingNumberInput, Converter={StaticResource VisibleWhenTrue}}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Button Content="Registrar envío"
+                                    Command="{Binding DispatchShipmentCommand}"
+                                    Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Left" Padding="16,10" Margin="0,8,0,0" />
+                        </StackPanel>
+
+                        <!-- Confirm carrier delivery action (Listo + Envío + Enviado) -->
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding ShowShipmentDeliveryButton, Converter={StaticResource VisibleWhenTrue}}">
+                            <Button Content="Confirmar entrega de envío"
+                                    Command="{Binding ConfirmDeliveryCommand}"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Padding="16,10" Margin="0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Order lines card -->
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>

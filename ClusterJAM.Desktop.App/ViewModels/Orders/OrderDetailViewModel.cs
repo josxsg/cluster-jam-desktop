@@ -6,9 +6,17 @@ using ClusterJAM.Desktop.Business.Orders;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Orders;
 
-public sealed class OrderDetailViewModel : ObservableObject, IDisposable
+public sealed class OrderDetailViewModel : ValidatableObservableObject, IDisposable
 {
+    private static readonly IReadOnlyDictionary<string, string> DispatchFieldMap =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["carrier"] = nameof(Carrier),
+            ["trackingNumber"] = nameof(TrackingNumber)
+        };
+
     private readonly OrdersService _ordersService;
+    private readonly IOrderFulfillmentInteractionService _interactions;
     private readonly Guid _orderId;
     private CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _loadCts;
@@ -16,25 +24,48 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
     private OrderDetail? _order;
     private OrderLineRowViewModel? _selectedLine;
     private string? _etag;
+    private string _carrier = "";
+    private string _trackingNumber = "";
     private string _errorMessage = "";
+    private string _successMessage = "";
+    private bool _showStaleBanner;
     private bool _isBusy;
+    private bool _isMutating;
     private bool _disposed;
 
-    public OrderDetailViewModel(OrdersService ordersService, Guid orderId, string? initialFolio = null)
+    public OrderDetailViewModel(
+        OrdersService ordersService,
+        Guid orderId,
+        string? initialFolio = null,
+        IOrderFulfillmentInteractionService? interactions = null)
     {
         _ordersService = ordersService;
         _orderId = orderId;
+        _interactions = interactions ?? new WpfOrderFulfillmentInteractionService();
         InitialFolio = string.IsNullOrWhiteSpace(initialFolio) ? orderId.ToString("D") : initialFolio.Trim();
 
         BackCommand = new RelayCommand(_ => BackRequested?.Invoke(this, EventArgs.Empty));
-        ReloadCommand = new AsyncRelayCommand(LoadAsync, () => !IsBusy, HandleError);
+        ReloadCommand = new AsyncRelayCommand(LoadAsync, () => !IsBusy && !IsMutating, HandleError);
         OpenManufacturingCommand = new RelayCommand(
             _ => RequestOpenManufacturing(),
-            () => !IsBusy && Order is not null && SelectedLine is not null);
+            () => !IsBusy && !IsMutating && Order is not null && SelectedLine is not null);
+        AdvanceStatusCommand = new AsyncRelayCommand(
+            AdvanceStatusAsync,
+            () => !IsBusy && !IsMutating && ShowStatusTransitionButton && !string.IsNullOrWhiteSpace(ETag),
+            HandleError);
+        DispatchShipmentCommand = new AsyncRelayCommand(
+            DispatchShipmentAsync,
+            () => !IsBusy && !IsMutating && ShowShipmentDispatchForm && !string.IsNullOrWhiteSpace(ETag),
+            HandleError);
+        ConfirmDeliveryCommand = new AsyncRelayCommand(
+            ConfirmDeliveryAsync,
+            () => !IsBusy && !IsMutating && ShowShipmentDeliveryButton && !string.IsNullOrWhiteSpace(ETag),
+            HandleError);
     }
 
     public event EventHandler? BackRequested;
     public event EventHandler<(OrderDetail Order, OrderLineItem Line)>? LineManufacturingRequested;
+    public event EventHandler<OrderDetail>? OrderUpdated;
 
     public Guid OrderId => _orderId;
 
@@ -56,6 +87,21 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
     }
 
     public RelayCommand OpenManufacturingCommand
+    {
+        get;
+    }
+
+    public AsyncRelayCommand AdvanceStatusCommand
+    {
+        get;
+    }
+
+    public AsyncRelayCommand DispatchShipmentCommand
+    {
+        get;
+    }
+
+    public AsyncRelayCommand ConfirmDeliveryCommand
     {
         get;
     }
@@ -87,13 +133,55 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
     public string? ETag
     {
         get => _etag;
-        private set => SetProperty(ref _etag, value);
+        private set
+        {
+            if (SetProperty(ref _etag, value))
+            {
+                NotifyCommands();
+            }
+        }
+    }
+
+    public string Carrier
+    {
+        get => _carrier;
+        set
+        {
+            if (SetProperty(ref _carrier, value))
+            {
+                ClearErrors(nameof(Carrier));
+            }
+        }
+    }
+
+    public string TrackingNumber
+    {
+        get => _trackingNumber;
+        set
+        {
+            if (SetProperty(ref _trackingNumber, value))
+            {
+                ClearErrors(nameof(TrackingNumber));
+            }
+        }
     }
 
     public string ErrorMessage
     {
         get => _errorMessage;
         private set => SetProperty(ref _errorMessage, value);
+    }
+
+    public string SuccessMessage
+    {
+        get => _successMessage;
+        private set => SetProperty(ref _successMessage, value);
+    }
+
+    public bool ShowStaleBanner
+    {
+        get => _showStaleBanner;
+        private set => SetProperty(ref _showStaleBanner, value);
     }
 
     public bool IsBusy
@@ -104,13 +192,25 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _isBusy, value))
             {
                 OnPropertyChanged(nameof(IsIdle));
-                ReloadCommand.NotifyCanExecuteChanged();
-                OpenManufacturingCommand.NotifyCanExecuteChanged();
+                NotifyCommands();
             }
         }
     }
 
-    public bool IsIdle => !IsBusy;
+    public bool IsMutating
+    {
+        get => _isMutating;
+        private set
+        {
+            if (SetProperty(ref _isMutating, value))
+            {
+                OnPropertyChanged(nameof(IsIdle));
+                NotifyCommands();
+            }
+        }
+    }
+
+    public bool IsIdle => !IsBusy && !IsMutating;
 
     public bool HasOrder => Order is not null;
 
@@ -124,6 +224,69 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
 
     public string PaymentReadOnlyNotice =>
         "La confirmación del pago es automática y corresponde al sistema.";
+
+    public OrderFulfillmentAction AvailableAction =>
+        Order is not null ? OrderFulfillmentPolicy.GetAvailableAction(Order) : OrderFulfillmentAction.None;
+
+    public bool ShowStatusTransitionButton => AvailableAction is
+        OrderFulfillmentAction.StartProduction
+        or OrderFulfillmentAction.MarkReady
+        or OrderFulfillmentAction.MarkPickupDelivered;
+
+    public string StatusTransitionButtonLabel => AvailableAction switch
+    {
+        OrderFulfillmentAction.StartProduction => "Iniciar producción",
+        OrderFulfillmentAction.MarkReady => "Marcar como listo",
+        OrderFulfillmentAction.MarkPickupDelivered => "Confirmar entrega en tienda",
+        _ => ""
+    };
+
+    public bool ShowShipmentDispatchForm => AvailableAction == OrderFulfillmentAction.DispatchShipment;
+
+    public bool ShowShipmentDeliveryButton => AvailableAction == OrderFulfillmentAction.ConfirmShipmentDelivery;
+
+    public string FulfillmentGuidanceText
+    {
+        get
+        {
+            if (Order is null)
+            {
+                return "";
+            }
+            if (Order.CancellationPending)
+            {
+                return "La cancelación está en proceso. No se permiten cambios operativos mientras se resuelve.";
+            }
+            if (Order.ProductionPending)
+            {
+                return "Producción solicitada: esperando confirmación de consumo de stock en Catálogo. Recarga el pedido para ver el avance.";
+            }
+
+            return AvailableAction switch
+            {
+                OrderFulfillmentAction.StartProduction =>
+                    "Pago confirmado. Al iniciar producción se solicitará el consumo definitivo del inventario y dejará de permitirse la cancelación.",
+                OrderFulfillmentAction.MarkReady =>
+                    "El pedido está en producción. Márcalo como Listo al concluir su preparación para habilitar recolección o envío.",
+                OrderFulfillmentAction.MarkPickupDelivered =>
+                    "Pedido listo para recolección en tienda. Confirma la entrega cuando el cliente recoja sus prendas.",
+                OrderFulfillmentAction.DispatchShipment =>
+                    "Pedido listo para envío. Registra la paquetería y el número de guía (una vez guardados son inmutables).",
+                OrderFulfillmentAction.ConfirmShipmentDelivery =>
+                    "Pedido despachado con paquetería. Confirma la entrega manual una vez completada la recepción.",
+                _ => Order.Status switch
+                {
+                    OrderStatus.PendingPayment =>
+                        "Pago pendiente de confirmación automática por el sistema. No existen acciones manuales de cobro.",
+                    OrderStatus.Delivered =>
+                        "Pedido entregado. No hay acciones operativas pendientes.",
+                    OrderStatus.Cancelled =>
+                        "Pedido cancelado. Se conserva como registro histórico de solo lectura.",
+                    _ => "Sin acciones operativas disponibles para el estado actual del pedido."
+                }
+            };
+        }
+    }
 
     public string PendingFlagsNotice
     {
@@ -254,6 +417,8 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
 
         IsBusy = true;
         ErrorMessage = "";
+        ShowStaleBanner = false;
+        ClearErrors();
         try
         {
             var resource = await _ordersService.GetOrderAsync(_orderId, loadCts.Token);
@@ -262,17 +427,7 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            ETag = resource.ETag;
-            var previousLineId = SelectedLine?.LineId;
-            Lines.Clear();
-            foreach (var line in resource.Value.Lines)
-            {
-                Lines.Add(new OrderLineRowViewModel(line));
-            }
-            Order = resource.Value;
-            SelectedLine = previousLineId is { } lineId
-                ? Lines.FirstOrDefault(row => row.LineId == lineId) ?? Lines.FirstOrDefault()
-                : Lines.FirstOrDefault();
+            ApplyOrder(resource.Value, resource.ETag);
         }
         catch (OperationCanceledException) when (loadCts.IsCancellationRequested || lifetimeToken.IsCancellationRequested)
         {
@@ -307,6 +462,219 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task AdvanceStatusAsync()
+    {
+        if (_disposed || Order is null || string.IsNullOrWhiteSpace(ETag))
+        {
+            return;
+        }
+
+        var action = AvailableAction;
+        var targetStatus = OrderFulfillmentPolicy.TargetStatusFor(action);
+        if (targetStatus is null)
+        {
+            return;
+        }
+
+        var (title, confirmation) = action switch
+        {
+            OrderFulfillmentAction.StartProduction => (
+                "Iniciar producción",
+                $"¿Confirmas iniciar la producción del pedido {Order.Folio}? Se solicitará el consumo del inventario reservado y el cliente ya no podrá cancelarlo."),
+            OrderFulfillmentAction.MarkReady => (
+                "Marcar pedido como listo",
+                $"¿Confirmas marcar el pedido {Order.Folio} como Listo?"),
+            _ => (
+                "Confirmar entrega en tienda",
+                $"¿Confirmas que el pedido {Order.Folio} fue entregado al cliente en tienda?")
+        };
+
+        if (!_interactions.ConfirmAction(title, confirmation))
+        {
+            return;
+        }
+
+        await ExecuteMutationAsync(
+            OrdersOperation.ChangeStatus,
+            async token =>
+            {
+                var result = await _ordersService.ChangeOrderStatusAsync(_orderId, ETag, targetStatus, token);
+                ApplyOrder(result.Order, result.ETag);
+                SuccessMessage = result.AcceptedPending
+                    ? "Producción solicitada (202). Esperando confirmación de inventario; recarga para ver el avance."
+                    : targetStatus switch
+                    {
+                        OrderStatus.Production => "Pedido en producción.",
+                        OrderStatus.Ready => "Pedido marcado como Listo.",
+                        _ => "Pedido marcado como Entregado."
+                    };
+                OrderUpdated?.Invoke(this, result.Order);
+            });
+    }
+
+    private async Task DispatchShipmentAsync()
+    {
+        if (_disposed || Order is null || string.IsNullOrWhiteSpace(ETag) || !ShowShipmentDispatchForm)
+        {
+            return;
+        }
+
+        ClearErrors();
+        ErrorMessage = "";
+        SuccessMessage = "";
+        if (!ValidateShipmentInputs(out var validCarrier, out var validTracking))
+        {
+            return;
+        }
+
+        if (!_interactions.ConfirmAction(
+            "Registrar despacho de envío",
+            $"¿Confirmas registrar el envío del pedido {Order.Folio} con «{validCarrier}» y guía «{validTracking}»? Estos datos serán inmutables."))
+        {
+            return;
+        }
+
+        await ExecuteMutationAsync(
+            OrdersOperation.DispatchShipment,
+            async token =>
+            {
+                var result = await _ordersService.DispatchShipmentAsync(
+                    _orderId, ETag, validCarrier, validTracking, token);
+                Carrier = "";
+                TrackingNumber = "";
+                ApplyOrder(result.Value, result.ETag);
+                SuccessMessage = "Despacho registrado correctamente. El pedido permanece en Listo hasta confirmar entrega.";
+                OrderUpdated?.Invoke(this, result.Value);
+            });
+    }
+
+    private async Task ConfirmDeliveryAsync()
+    {
+        if (_disposed || Order is null || string.IsNullOrWhiteSpace(ETag) || !ShowShipmentDeliveryButton)
+        {
+            return;
+        }
+
+        if (!_interactions.ConfirmAction(
+            "Confirmar entrega de envío",
+            $"¿Confirmas que el envío del pedido {Order.Folio} ya fue entregado al destinatario? Esta acción marcará el pedido como Entregado."))
+        {
+            return;
+        }
+
+        await ExecuteMutationAsync(
+            OrdersOperation.ConfirmDelivery,
+            async token =>
+            {
+                var result = await _ordersService.ConfirmShipmentDeliveryAsync(_orderId, ETag, token);
+                ApplyOrder(result.Value, result.ETag);
+                SuccessMessage = "Entrega de envío confirmada. El pedido quedó como Entregado.";
+                OrderUpdated?.Invoke(this, result.Value);
+            });
+    }
+
+    private async Task ExecuteMutationAsync(OrdersOperation operation, Func<CancellationToken, Task> action)
+    {
+        var lifetimeToken = _lifetime.Token;
+        IsMutating = true;
+        ErrorMessage = "";
+        SuccessMessage = "";
+        ShowStaleBanner = false;
+        try
+        {
+            await action(lifetimeToken);
+        }
+        catch (OperationCanceledException) when (_disposed || lifetimeToken.IsCancellationRequested)
+        {
+            // Cancelled by navigation back, logout, or disposal.
+        }
+        catch (ApiException error)
+        {
+            if (!_disposed && !lifetimeToken.IsCancellationRequested)
+            {
+                HandleMutationApiError(error, operation);
+            }
+        }
+        catch (ArgumentException error)
+        {
+            if (!_disposed && !lifetimeToken.IsCancellationRequested)
+            {
+                ErrorMessage = error.Message;
+            }
+        }
+        finally
+        {
+            if (!_disposed && !lifetimeToken.IsCancellationRequested)
+            {
+                IsMutating = false;
+            }
+        }
+    }
+
+    private void HandleMutationApiError(ApiException error, OrdersOperation operation)
+    {
+        if (error.Status is 412 or 428
+            || error.Code is "PRECONDITION_FAILED" or "PRECONDITION_REQUIRED")
+        {
+            ShowStaleBanner = true;
+        }
+
+        if ((error.Status == 422 || error.Code is "UNPROCESSABLE_ENTITY" or "VALIDATION_ERROR")
+            && error.ValidationErrors.Count > 0)
+        {
+            ApplyServerValidationErrors(
+                error.ValidationErrors,
+                DispatchFieldMap,
+                (field, _) => OrdersErrorMessages.FormatFieldError(field));
+        }
+
+        ErrorMessage = OrdersErrorMessages.For(error, operation);
+    }
+
+    private bool ValidateShipmentInputs(out string carrier, out string trackingNumber)
+    {
+        carrier = "";
+        trackingNumber = "";
+        var valid = true;
+
+        try
+        {
+            carrier = OrdersValidation.ValidateCarrier(Carrier);
+        }
+        catch (ArgumentException error)
+        {
+            SetError(nameof(Carrier), error.Message);
+            valid = false;
+        }
+
+        try
+        {
+            trackingNumber = OrdersValidation.ValidateTrackingNumber(TrackingNumber);
+        }
+        catch (ArgumentException error)
+        {
+            SetError(nameof(TrackingNumber), error.Message);
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    private void ApplyOrder(OrderDetail detail, string etag)
+    {
+        ETag = etag;
+        var previousLineId = SelectedLine?.LineId;
+        Lines.Clear();
+        foreach (var line in detail.Lines)
+        {
+            Lines.Add(new OrderLineRowViewModel(line));
+        }
+        Order = detail;
+        SelectedLine = previousLineId is { } lineId
+            ? Lines.FirstOrDefault(row => row.LineId == lineId) ?? Lines.FirstOrDefault()
+            : Lines.FirstOrDefault();
+    }
+
     public void Reset()
     {
         _requestVersion++;
@@ -321,8 +689,14 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
         SelectedLine = null;
         ETag = null;
         Order = null;
+        Carrier = "";
+        TrackingNumber = "";
         ErrorMessage = "";
+        SuccessMessage = "";
+        ShowStaleBanner = false;
+        ClearErrors();
         IsBusy = false;
+        IsMutating = false;
     }
 
     private bool IsCurrentRequest(long requestVersion, CancellationToken lifetimeToken) =>
@@ -343,13 +717,28 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HeaderTitle));
         OnPropertyChanged(nameof(CreatedAtText));
         OnPropertyChanged(nameof(PaymentStatusText));
+        OnPropertyChanged(nameof(AvailableAction));
+        OnPropertyChanged(nameof(ShowStatusTransitionButton));
+        OnPropertyChanged(nameof(StatusTransitionButtonLabel));
+        OnPropertyChanged(nameof(ShowShipmentDispatchForm));
+        OnPropertyChanged(nameof(ShowShipmentDeliveryButton));
+        OnPropertyChanged(nameof(FulfillmentGuidanceText));
         OnPropertyChanged(nameof(PendingFlagsNotice));
         OnPropertyChanged(nameof(HasShippingAddress));
         OnPropertyChanged(nameof(ShippingAddressSummary));
         OnPropertyChanged(nameof(HasShipment));
         OnPropertyChanged(nameof(ShipmentDetailsSummary));
         OnPropertyChanged(nameof(ProductionTimelineSummary));
+        NotifyCommands();
+    }
+
+    private void NotifyCommands()
+    {
+        ReloadCommand.NotifyCanExecuteChanged();
         OpenManufacturingCommand.NotifyCanExecuteChanged();
+        AdvanceStatusCommand.NotifyCanExecuteChanged();
+        DispatchShipmentCommand.NotifyCanExecuteChanged();
+        ConfirmDeliveryCommand.NotifyCanExecuteChanged();
     }
 
     private void RequestOpenManufacturing()
@@ -367,10 +756,11 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
         paymentStatus?.Trim().ToUpperInvariant() switch
         {
             null or "" => "Sin registro de pago",
-            "PENDIENTE" => "Pendiente",
-            "CONFIRMADO" or "PAGADO" or "COMPLETADO" => "Confirmado",
-            "FALLIDO" or "RECHAZADO" => "Rechazado / fallido",
-            "REEMBOLSADO" => "Reembolsado",
+            "PENDING" or "PENDIENTE" => "Pendiente",
+            "PAID" or "CONFIRMADO" or "PAGADO" or "COMPLETADO" => "Confirmado",
+            "FAILED" or "FALLIDO" or "RECHAZADO" => "Rechazado / fallido",
+            "CANCELLED" or "CANCELADO" => "Cancelado",
+            "REFUNDED" or "REEMBOLSADO" => "Reembolsado",
             "REEMBOLSO_PENDIENTE" => "Reembolso pendiente",
             _ => paymentStatus.Trim()
         };
@@ -385,7 +775,7 @@ public sealed class OrderDetailViewModel : ObservableObject, IDisposable
         {
             ArgumentException validation => validation.Message,
             ApiException api => OrdersErrorMessages.For(api, OrdersOperation.ReadDetail),
-            _ => "Ocurrió un error inesperado al cargar el detalle del pedido."
+            _ => "Ocurrió un error inesperado al procesar el pedido."
         };
     }
 

@@ -24,4 +24,21 @@ public interface IOrdersClient
         Guid lineId,
         Guid artifactId,
         CancellationToken cancellationToken = default);
+
+    Task<OrderStatusChangeResult> ChangeOrderStatusAsync(
+        Guid orderId,
+        string ifMatch,
+        string targetStatus,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<OrderDetail>> DispatchShipmentAsync(
+        Guid orderId,
+        string ifMatch,
+        ShipmentDispatchInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<VersionedResource<OrderDetail>> ConfirmShipmentDeliveryAsync(
+        Guid orderId,
+        string ifMatch,
+        CancellationToken cancellationToken = default);
 }

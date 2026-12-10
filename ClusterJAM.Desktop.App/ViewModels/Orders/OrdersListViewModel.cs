@@ -313,6 +313,56 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
         NotifyCommands();
     }
 
+    public void ApplyUpdatedOrder(OrderDetail updated)
+    {
+        ArgumentNullException.ThrowIfNull(updated);
+        var summary = new OrderSummary(
+            updated.OrderId,
+            updated.Folio,
+            updated.Status,
+            updated.TotalCents,
+            updated.Currency,
+            updated.CreatedAt,
+            updated.Version,
+            updated.ProductionPending);
+
+        var matchesFilter = SelectedStatusFilter.ApiStatus is null
+            || string.Equals(SelectedStatusFilter.ApiStatus, updated.Status, StringComparison.Ordinal);
+
+        for (var index = 0; index < Orders.Count; index++)
+        {
+            if (Orders[index].OrderId != updated.OrderId)
+            {
+                continue;
+            }
+
+            if (matchesFilter)
+            {
+                var updatedRow = new OrderSummaryRowViewModel(summary);
+                var wasSelected = SelectedOrder?.OrderId == updated.OrderId;
+                Orders[index] = updatedRow;
+                if (wasSelected)
+                {
+                    SelectedOrder = updatedRow;
+                }
+            }
+            else
+            {
+                if (SelectedOrder?.OrderId == updated.OrderId)
+                {
+                    SelectedOrder = null;
+                }
+                Orders.RemoveAt(index);
+                if (TotalOrders > 0)
+                {
+                    TotalOrders--;
+                }
+                OnPropertyChanged(nameof(ShowEmptyState));
+            }
+            return;
+        }
+    }
+
     private async Task LoadPageSafelyAsync(int page)
     {
         try
