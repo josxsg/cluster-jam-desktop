@@ -10,7 +10,9 @@
              xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders"
              xmlns:personalizationViews="clr-namespace:ClusterJAM.Desktop.App.Views.Personalization"
              xmlns:reportsVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Reports"
-             xmlns:reportsViews="clr-namespace:ClusterJAM.Desktop.App.Views.Reports">
+             xmlns:reportsViews="clr-namespace:ClusterJAM.Desktop.App.Views.Reports"
+             xmlns:dashboardVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Dashboard"
+             xmlns:dashboardViews="clr-namespace:ClusterJAM.Desktop.App.Views.Dashboard">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -33,6 +35,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type reportsVm:ReportsWorkspaceViewModel}">
                 <reportsViews:ReportsWorkspaceView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type dashboardVm:DashboardWorkspaceViewModel}">
+                <dashboardViews:DashboardWorkspaceView />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -93,6 +98,13 @@
                             CommandParameter="Reports"
                             Visibility="{Binding HasReportsModule, Converter={StaticResource VisibleWhenTrue}}"
                             AutomationProperties.Name="Módulo Reportes" />
+                    <Button Content="Resumen"
+                            Style="{StaticResource SidebarNavButton}"
+                            Tag="{Binding DashboardNavTag}"
+                            Command="{Binding SelectModuleCommand}"
+                            CommandParameter="Dashboard"
+                            Visibility="{Binding HasDashboardModule, Converter={StaticResource VisibleWhenTrue}}"
+                            AutomationProperties.Name="Módulo Resumen" />
                 </StackPanel>
 
                 <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"

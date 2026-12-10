@@ -1,67 +1,27 @@
 using System.ComponentModel;
 using System.Globalization;
-using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.Business.Reports;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Reports;
 
-public sealed class ReportsWorkspaceViewModel : ObservableObject, IAdminWorkspace, IDisposable
+public sealed class ReportsWorkspaceViewModel : ReportWorkspaceViewModel
 {
     private readonly ReportsService _reports;
-    private CancellationTokenSource _session = new();
-    private CancellationTokenSource? _request;
-    private DateTime? _fromDate;
-    private DateTime? _toDate;
     private string _limitText = "10";
-    private string _validationMessage = "";
-    private bool _isBusy;
-    private bool _active;
-    private bool _initialised;
-    private bool _hasLoaded;
-    private bool _disposed;
+    private int _limit;
 
-    public ReportsWorkspaceViewModel(ReportsService reports)
+    public ReportsWorkspaceViewModel(ReportsService reports) : base(reports)
     {
         _reports = reports;
         Financial.PropertyChanged += OnPanelChanged;
         Orders.PropertyChanged += OnPanelChanged;
         Garments.PropertyChanged += OnPanelChanged;
-        QueryCommand = new AsyncRelayCommand(QueryAsync, () => _active && !_disposed && !IsBusy,
-            error => ValidationMessage = ReportPresentation.Error(error));
     }
 
-    public string SectionTitle => "Reportes";
+    public override string SectionTitle => "Reportes";
     public ReportPanel<FinancialReport> Financial { get; } = new();
     public ReportPanel<OrderCountsReport> Orders { get; } = new();
     public ReportPanel<GarmentRankingReport> Garments { get; } = new();
-    public AsyncRelayCommand QueryCommand
-    {
-        get;
-    }
-
-    public DateTime? FromDate
-    {
-        get => _fromDate;
-        set
-        {
-            if (SetProperty(ref _fromDate, value))
-            {
-                Invalidate();
-            }
-        }
-    }
-
-    public DateTime? ToDate
-    {
-        get => _toDate;
-        set
-        {
-            if (SetProperty(ref _toDate, value))
-            {
-                Invalidate();
-            }
-        }
-    }
 
     public string LimitText
     {
@@ -73,22 +33,6 @@ public sealed class ReportsWorkspaceViewModel : ObservableObject, IAdminWorkspac
                 Invalidate();
             }
         }
-    }
-
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            SetProperty(ref _isBusy, value);
-            QueryCommand.NotifyCanExecuteChanged();
-        }
-    }
-
-    public string ValidationMessage
-    {
-        get => _validationMessage;
-        private set => SetProperty(ref _validationMessage, value);
     }
 
     public string FinancialSummary => Financial.Value is { } report
@@ -120,94 +64,35 @@ public sealed class ReportsWorkspaceViewModel : ObservableObject, IAdminWorkspac
         item.ProductName, item.GarmentType, ReportPresentation.Integer(item.Quantity),
         ReportPresentation.Integer(item.PaidOrderCount))).ToArray() ?? [];
 
-    public Task OnActivatedAsync()
+    protected override void ValidateFilters()
     {
-        if (_disposed)
+        if (!int.TryParse(LimitText, NumberStyles.None, CultureInfo.InvariantCulture, out _limit)
+            || _limit is < 1 or > 100)
         {
-            return Task.CompletedTask;
-        }
-        _active = true;
-        if (_session.IsCancellationRequested)
-        {
-            _session.Dispose();
-            _session = new CancellationTokenSource();
-        }
-        if (!_initialised)
-        {
-            var interval = _reports.DefaultInterval();
-            _fromDate = interval.From.ToDateTime(TimeOnly.MinValue);
-            _toDate = interval.To.ToDateTime(TimeOnly.MinValue);
-            _initialised = true;
-            OnPropertyChanged(nameof(FromDate));
-            OnPropertyChanged(nameof(ToDate));
-        }
-        QueryCommand.NotifyCanExecuteChanged();
-        return _hasLoaded || IsBusy ? Task.CompletedTask : QueryAsync();
-    }
-
-    private async Task QueryAsync()
-    {
-        ReportInterval interval;
-        int limit;
-        try
-        {
-            if (FromDate is null || ToDate is null)
-            {
-                throw new ArgumentException("Selecciona las fechas Desde y Hasta.");
-            }
-            interval = ReportValidation.Validate(new(DateOnly.FromDateTime(FromDate.Value),
-                DateOnly.FromDateTime(ToDate.Value)));
-            if (!int.TryParse(LimitText, NumberStyles.None, CultureInfo.InvariantCulture, out limit)
-                || limit is < 1 or > 100)
-            {
-                throw new ArgumentException("El límite de prendas debe ser un entero entre 1 y 100.");
-            }
-        }
-        catch (ArgumentException error)
-        {
-            ValidationMessage = error.Message;
-            return;
-        }
-        Invalidate();
-        var request = CancellationTokenSource.CreateLinkedTokenSource(_session.Token);
-        _request = request;
-        IsBusy = true;
-        try
-        {
-            await Task.WhenAll(
-                Financial.LoadAsync(token => _reports.GetFinancialAsync(interval, token), request.Token),
-                Orders.LoadAsync(token => _reports.GetOrdersAsync(interval, token), request.Token),
-                Garments.LoadAsync(token => _reports.GetGarmentsAsync(interval, limit, token), request.Token));
-            if (!request.IsCancellationRequested)
-            {
-                _hasLoaded = true;
-            }
-        }
-        catch (OperationCanceledException) when (request.IsCancellationRequested)
-        {
-            // Authentication can end the session before all three panel requests have started.
-        }
-        finally
-        {
-            if (ReferenceEquals(_request, request))
-            {
-                _request = null;
-                IsBusy = false;
-            }
-            request.Dispose();
+            throw new ArgumentException("El límite de prendas debe ser un entero entre 1 y 100.");
         }
     }
 
-    private void Invalidate()
+    protected override Task LoadReportsAsync(ReportInterval interval, CancellationToken token)
     {
-        _request?.Cancel();
-        _request = null;
-        IsBusy = false;
-        _hasLoaded = false;
-        ValidationMessage = "";
+        var limit = _limit;
+        return Task.WhenAll(
+            Financial.LoadAsync(ct => _reports.GetFinancialAsync(interval, ct), token),
+            Orders.LoadAsync(ct => _reports.GetOrdersAsync(interval, ct), token),
+            Garments.LoadAsync(ct => _reports.GetGarmentsAsync(interval, limit, ct), token));
+    }
+
+    protected override void ClearReports()
+    {
         Financial.Clear();
         Orders.Clear();
         Garments.Clear();
+    }
+
+    protected override void ResetFilters()
+    {
+        _limitText = "10";
+        OnPropertyChanged(nameof(LimitText));
     }
 
     private void OnPanelChanged(object? sender, PropertyChangedEventArgs args)
@@ -224,30 +109,8 @@ public sealed class ReportsWorkspaceViewModel : ObservableObject, IAdminWorkspac
         }
     }
 
-    public void OnSessionEnded()
+    protected override void DisposeReports()
     {
-        _active = false;
-        _session.Cancel();
-        Invalidate();
-        _fromDate = null;
-        _toDate = null;
-        _limitText = "10";
-        _initialised = false;
-        OnPropertyChanged(nameof(FromDate));
-        OnPropertyChanged(nameof(ToDate));
-        OnPropertyChanged(nameof(LimitText));
-        QueryCommand.NotifyCanExecuteChanged();
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-        _disposed = true;
-        OnSessionEnded();
-        _session.Dispose();
         Financial.PropertyChanged -= OnPanelChanged;
         Orders.PropertyChanged -= OnPanelChanged;
         Garments.PropertyChanged -= OnPanelChanged;

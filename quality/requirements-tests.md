@@ -1,8 +1,8 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/reports`; results are recorded below.
-This matrix describes the implemented administration client; the Dashboard is
-still pending. It does not prove backend guarantees. A simulated transport does
+Baseline updated on `feat/desktop/dashboard`; results are recorded below.
+This matrix describes the implemented administration client, including Resumen.
+It does not prove backend guarantees. A simulated transport does
 not replace integrated acceptance against the real services.
 
 The inventory below counts the six operations of `IAuthClient`, the 24 operations of
@@ -118,6 +118,22 @@ invalid filters without HTTP calls, stale-response rejection, session-end during
 request startup and STA rendering/logout at both sizes without binding errors.
 See [Reports contract sources and limitations](reports-contract-reference.md).
 
+Dashboard evidence (RF32): DashboardChartsTests verify all dates, distinct payment
+and refund series, zero/single-day/leap-year ranges and proportional drawing of
+arbitrary-size exact cents without floating-point overflow. DashboardWorkspaceTests
+verify only the two existing Reports GETs are used, exact labels and timestamps,
+independent failures/recovery, invalid-date rejection, real token cancellation,
+late-response isolation across filters/sessions and separate Reportes state.
+Native chart/table accessibility, resize/clear behavior and WPF STA rendering are
+tested at 1180x780 and 820x620 without binding errors. Existing ReportsWorkspaceTests
+provide regression coverage for the shared interval/session lifecycle.
+
+Availability evidence (RNF08 client behavior): pending/failed Reports requests do
+not set shell busy or prevent Catalog/Orders navigation. This simulated test does
+not prove the required two-minute service-stop acceptance; that remains integrated
+QA. RF32 reuses two of the three RF31 operations above and adds no HTTP operation
+to the denominator.
+
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.
 Tests and diagnostic tools are not production application code. The initial
@@ -143,3 +159,14 @@ the coverage gate and its regression checks passed. A local self-contained x64
 installer was built in `artifacts/reports-package-01`; it is an unsigned review
 artifact from the working tree, not a published release or installer acceptance.
 PR CI/Sonar and real-service acceptance remain pending.
+
+The dashboard increment measured 7801/9449 executable lines (82.56%): App 78.25%,
+Business 90.81%, Data 92.67%, with 526 passing xUnit cases and no failures or
+skips. Results: `artifacts/dashboard-validation-01` and
+`artifacts/dashboard-coverage-01`. Format verification, strict Release compilation,
+the weighted coverage gate and its regression checks passed. These local results
+do not substitute for the new PR's CI/Sonar checks or integrated service-stop QA.
+A local unsigned, self-contained win-x64 installer was built in
+`artifacts/dashboard-package-01`; packaging checks and the manifest SHA-256 were
+verified. It is a working-tree preview, not a published release or a completed
+installation/upgrade acceptance test.

@@ -58,7 +58,37 @@ downloads, production transitions and shipment management. Personalization inclu
 prints and immutable print versions, plus template history and activation.
 Template version creation includes a numeric zone/size editor. Reports includes
 financial cash flows/daily series, order counts and paid-unit garment rankings.
-The dashboard remains the next administration increment.
+The **Resumen** dashboard visualizes daily payments/refunds and orders by state.
+
+### Dashboard
+
+Open **Resumen** to load the last 30 calendar days in Ciudad de México, or select
+an inclusive interval of 1–366 days and use **Consultar / recargar**. The daily
+chart draws confirmed payments and completed refunds in MXN on the same linear
+scale, with solid/dashed legends and an exact maximum. Totals include net cash
+flow, which can be negative; the graph does not relabel cash flow as profit.
+Expand **Ver valores exactos por día** for all returned dates, including zeros.
+Single-day intervals use points. No daily values are sampled out or aggregated.
+
+Order bars use a linear scale relative to the largest state count, with every
+state and its exact count beside the bar. They group orders created during the
+interval by latest received state, including unpaid/cancelled orders. Financial
+dates instead refer to payment/refund confirmation. Each panel shows generation
+and last-processing times; received events can lag and the two queries are not
+an atomic snapshot.
+
+Both panels use the existing authenticated Reports GETs. They load independently,
+distinguish valid zero data from unavailable results and support explicit retry.
+Catalog and order navigation remain usable while these requests are pending or
+failed. Reportes and Resumen have independent filters/data, sharing interval
+validation, cancellation and session cleanup. No automatic polling is introduced.
+
+Charts use native WPF drawing and controls, with text/table alternatives and no
+charting dependency. Only proportional drawing coordinates use floating point;
+source money, totals and displayed labels retain exact integer cents. Ratios are
+scaled with integer arithmetic before conversion, so even aggregates beyond
+`double` range remain drawable without numeric overflow. Very small differences
+below drawing resolution remain available in the exact table.
 
 ### Reports
 
