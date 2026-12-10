@@ -14,7 +14,8 @@ if (@(Compare-Object ($expected | Sort-Object) ($packages.name | Sort-Object)).C
     throw 'Coverage must contain exactly App, Business and Data; missing modules cannot be omitted.'
 }
 $rows = foreach ($package in $packages) {
-    $lines = @($package.classes.class | ForEach-Object { $_.lines.line })
+    # Coverlet can emit compiler-generated classes with <lines /> and no executable line elements.
+    $lines = @($package.SelectNodes('./classes/class/lines/line'))
     if ($lines.Count -eq 0) { throw "No executable lines reported for $($package.name)." }
     $covered = @($lines | Where-Object { [long]$_.hits -gt 0 }).Count
     [pscustomobject]@{

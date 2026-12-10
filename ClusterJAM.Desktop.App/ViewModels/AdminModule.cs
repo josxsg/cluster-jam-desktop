@@ -4,5 +4,6 @@ public enum AdminModule
 {
     Catalog,
     Orders,
-    Prints
+    Prints,
+    Templates
 }

@@ -26,6 +26,9 @@
             <DataTemplate DataType="{x:Type personalizationVm:PrintsWorkspaceViewModel}">
                 <personalizationViews:PrintsWorkspaceView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type personalizationVm:TemplatesWorkspaceViewModel}">
+                <personalizationViews:TemplatesWorkspaceView />
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid Background="{StaticResource SurfaceBackgroundBrush}">
@@ -71,6 +74,13 @@
                             CommandParameter="Prints"
                             Visibility="{Binding HasPrintsModule, Converter={StaticResource VisibleWhenTrue}}"
                             AutomationProperties.Name="Módulo Estampados" />
+                    <Button Content="Plantillas y zonas"
+                            Style="{StaticResource SidebarNavButton}"
+                            Tag="{Binding TemplatesNavTag}"
+                            Command="{Binding SelectModuleCommand}"
+                            CommandParameter="Templates"
+                            Visibility="{Binding HasTemplatesModule, Converter={StaticResource VisibleWhenTrue}}"
+                            AutomationProperties.Name="Módulo Plantillas y zonas" />
                 </StackPanel>
 
                 <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"
