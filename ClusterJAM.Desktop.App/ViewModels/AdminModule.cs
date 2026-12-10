@@ -5,5 +5,6 @@ public enum AdminModule
     Catalog,
     Orders,
     Prints,
-    Templates
+    Templates,
+    Reports
 }

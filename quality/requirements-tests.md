@@ -1,15 +1,16 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/personalization-template-editor`; results are recorded below.
-This matrix describes the implemented administration client, not yet-unimplemented
-Reports/Dashboard screens, or backend guarantees. A simulated
-transport does not replace integrated acceptance against the real services.
+Baseline updated on `feat/desktop/reports`; results are recorded below.
+This matrix describes the implemented administration client; the Dashboard is
+still pending. It does not prove backend guarantees. A simulated transport does
+not replace integrated acceptance against the real services.
 
 The inventory below counts the six operations of `IAuthClient`, the 24 operations of
 `ICatalogClient`, the seven administrative operations of `IOrdersClient`, and the ten
 operations of `IPersonalizationPrintsClient`, and four operations of
-`IPersonalizationTemplatesClient`, with one row per operation. Forty-five of
-these 51 operations have automated HTTP contract coverage (88.24%). The six catalog
+`IPersonalizationTemplatesClient`, and three operations of `IReportsClient`, with
+one row per operation. Forty-eight of these 54 operations have automated HTTP
+contract coverage (88.89%). The six catalog
 color/type operations remain pending in this matrix and are scheduled for closure in
 `test/desktop/admin-acceptance`. This operation measure complements the functional flow
 evidence below; it is separate from Coverlet line coverage and does not claim that every
@@ -68,6 +69,9 @@ UI interaction or error path is covered.
 | RF30 | Read template dimensions, zones and allowed print sizes/prices | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
 | RF30 | Activate/deactivate one template version (`PUT`, no automatic retry) | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
 | RF30 | Create immutable template version with zones, measures and prices (`POST`, `expectedVersion`) | PersonalizationTemplatesContractTests; TemplateCreationTests; TemplateEditorTests; TemplatesWorkspaceViewModelTests |
+| RF31 | Read financial totals and daily cash flow | ReportsContractTests; ReportsServiceTests; ReportsWorkspaceTests |
+| RF31 | Read orders grouped by latest received state | ReportsContractTests; ReportsWorkspaceTests |
+| RF31 | Read paid-unit garment ranking | ReportsContractTests; ReportsServiceTests; ReportsWorkspaceTests |
 
 No customer design-editor operation is part of this administration scope. Real-service
 acceptance is still required to confirm integrated RF30 behavior.
@@ -104,6 +108,16 @@ TemplateEditorTests and STA rendering cover draft copies, local validation, 409 
 without draft loss, uncertain-result blocking, explicit history return and late replies
 after logout in editor preparation, creation and expected-version refresh.
 
+Reports evidence: ReportsContractTests use implementation-derived TypeScript DTO
+fixtures (not an OpenAPI export). They cover authenticated GETs, exact large integer
+strings, numeric type validation, interval/metadata/semantic-marker checks, empty
+ranking, renewal and RFC 9457 errors without `code`. ReportsServiceTests cover
+Mexico-local defaults, inclusive/leap-year bounds and exact display formatting.
+ReportsWorkspaceTests cover independent failures, empty-versus-error states,
+invalid filters without HTTP calls, stale-response rejection, session-end during
+request startup and STA rendering/logout at both sizes without binding errors.
+See [Reports contract sources and limitations](reports-contract-reference.md).
+
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.
 Tests and diagnostic tools are not production application code. The initial
@@ -120,3 +134,12 @@ The version-editor increment measured 7303/8944 executable lines (81.65%):
 App 77.09%, Business 90.59%, Data 92.12%, with 408 passing xUnit cases and no
 failures or skips. Reports are generated in fresh directories; these local
 results do not substitute for the PR's Sonar Quality Gate or integrated QA.
+
+The reports increment measured 7661/9305 executable lines (82.33%): App 77.82%,
+Business 90.81%, Data 92.67%, with 496 passing xUnit cases and no failures or
+skips. Final local results are in `artifacts/reports-validation-02` and
+`artifacts/reports-coverage-02`. Format verification, strict Release compilation,
+the coverage gate and its regression checks passed. A local self-contained x64
+installer was built in `artifacts/reports-package-01`; it is an unsigned review
+artifact from the working tree, not a published release or installer acceptance.
+PR CI/Sonar and real-service acceptance remain pending.

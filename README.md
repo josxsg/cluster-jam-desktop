@@ -56,8 +56,39 @@ The catalog workspace includes products/variants, stock adjustments and history,
 product photos, colors and garment types. Orders includes list/detail, manufacturing
 downloads, production transitions and shipment management. Personalization includes
 prints and immutable print versions, plus template history and activation.
-Template version creation includes a numeric zone/size editor. Reports and the
-dashboard remain pending increments.
+Template version creation includes a numeric zone/size editor. Reports includes
+financial cash flows/daily series, order counts and paid-unit garment rankings.
+The dashboard remains the next administration increment.
+
+### Reports
+
+Open **Reportes** to query the last 30 calendar days in Ciudad de México. Choose
+an inclusive interval of up to 366 days and a garment ranking limit from 1 to
+100, then use **Consultar / recargar**. Finance, order counts and ranking load
+independently: an unavailable report does not hide the other two. Valid zero/empty
+results have separate messages from errors; no unavailable data is shown as zero.
+
+The finance section displays confirmed payments, completed refunds and net cash
+flow in MXN, plus the server's daily series. Order counts use order creation dates
+and the latest received state. Garment ranking uses payment confirmation dates,
+paid units across variants and the backend's completed-refund exclusions. These
+are different measures and are not recalculated from each other. Reports does not
+return revenue per garment, so that monetary column from prototype A14 is absent.
+
+Each section shows its generation and last-processing times in Ciudad de México.
+Results reflect received events with eventual consistency; a recent generation
+timestamp does not prove that all source events have arrived. Changing filters
+clears old data, and logout cancels work and clears all three sections.
+
+Amounts and quantities are parsed/formatted as exact arbitrary-size integers;
+aggregate values do not lose cents through floating-point or decimal overflow.
+The existing transport/session/TLS infrastructure handles the three authenticated
+GET operations. No new token, setting, package or backend change is required.
+
+There is no versioned Reports OpenAPI snapshot in the reference repository.
+See [the implementation-derived contract reference](quality/reports-contract-reference.md)
+for reviewed sources/commit, response semantics, test limits and integrated QA.
+Local tests do not require a running Reports service or a real administrator token.
 
 ### Template history and activation
 
