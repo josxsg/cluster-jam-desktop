@@ -504,6 +504,7 @@ secrets.json
 *.pem
 *.p12
 *.crt
+!ClusterJAM.Desktop.Data/Configuration/Certificates/cluster-jam-gateway-ca.crt
 *.cer
 *.der
 *.csr

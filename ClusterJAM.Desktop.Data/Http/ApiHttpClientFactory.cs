@@ -22,9 +22,9 @@ public static class ApiHttpClientFactory
         HttpMessageHandler handler = sockets;
         try
         {
-            if (!string.IsNullOrWhiteSpace(settings.TrustedRootCertificatePath))
+            var root = LoadTrustedRoot(settings, baseUri);
+            if (root is not null)
             {
-                var root = X509Certificate2.CreateFromPem(File.ReadAllText(settings.TrustedRootCertificatePath));
                 handler = new CertificateOwnerHandler(sockets, root);
                 var now = DateTime.UtcNow;
                 if (!root.Extensions.OfType<X509BasicConstraintsExtension>().Any(extension =>
@@ -32,9 +32,9 @@ public static class ApiHttpClientFactory
                     || root.NotAfter.ToUniversalTime() <= now
                     || !root.SubjectName.RawData.SequenceEqual(root.IssuerName.RawData))
                 {
-                    throw new InvalidDataException("La CA local debe ser una raíz de confianza válida y vigente.");
+                    throw new InvalidDataException("La CA del servidor debe ser una raíz de confianza válida y vigente.");
                 }
-                // Trust is limited to this client's explicit development CA. TLS still verifies
+                // Trust is limited to this API client's configured CA. TLS still verifies
                 // the server name, signatures, certificate usages and validity dates normally.
                 // There is no RemoteCertificateValidationCallback and no Windows store modification.
                 var chainPolicy = new X509ChainPolicy
@@ -56,8 +56,30 @@ public static class ApiHttpClientFactory
         catch (Exception error) when (error is IOException or CryptographicException)
         {
             handler.Dispose();
-            throw new InvalidDataException("No se pudo cargar la CA local configurada.", error);
+            throw new InvalidDataException("No se pudo cargar la CA del servidor.", error);
         }
+        catch
+        {
+            handler.Dispose();
+            throw;
+        }
+    }
+
+    private static X509Certificate2? LoadTrustedRoot(ApiSettings settings, Uri baseUri)
+    {
+        if (!string.IsNullOrWhiteSpace(settings.TrustedRootCertificatePath))
+        {
+            return X509Certificate2.CreateFromPem(File.ReadAllText(settings.TrustedRootCertificatePath));
+        }
+        if (baseUri != new Uri(ApiSettings.DefaultBaseUrl))
+        {
+            return null;
+        }
+        using var certificate = typeof(ApiHttpClientFactory).Assembly.GetManifestResourceStream(
+            "ClusterJAM.Desktop.Data.GatewayRootCertificate")
+            ?? throw new InvalidDataException("No se encontró la CA pública del gateway.");
+        using var reader = new StreamReader(certificate);
+        return X509Certificate2.CreateFromPem(reader.ReadToEnd());
     }
 
     // Separate client for external signed storage URLs (*.supabase.co): uses Windows OS TLS trust
