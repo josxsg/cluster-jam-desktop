@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Media;
@@ -23,32 +24,34 @@ public sealed class OrderStatusToTextConverter : IValueConverter
         Binding.DoNothing;
 }
 
-public sealed class OrderStatusToBackgroundConverter() : StatusBrushConverter(Palette, DefaultBrush, true)
+public sealed class OrderStatusToBackgroundConverter() :
+    StatusBrushConverter(OrderStatusPalette.Background, DefaultBrush, true)
 {
-    private static readonly Dictionary<string, SolidColorBrush> Palette = new(StringComparer.Ordinal)
-    {
-        [OrderStatus.PendingPayment] = CreateBrush(0xFE, 0xF3, 0xC7),
-        [OrderStatus.Confirmed] = CreateBrush(0xDB, 0xEA, 0xFE),
-        [OrderStatus.Production] = CreateBrush(0xE0, 0xE7, 0xFF),
-        [OrderStatus.Ready] = CreateBrush(0xCC, 0xFB, 0xF1),
-        [OrderStatus.Delivered] = CreateBrush(0xDC, 0xFC, 0xE7),
-        [OrderStatus.Cancelled] = CreateBrush(0xFE, 0xE2, 0xE2),
-    };
     private static readonly SolidColorBrush DefaultBrush = CreateBrush(0xF1, 0xF5, 0xF9);
 }
 
-public sealed class OrderStatusToForegroundConverter() : StatusBrushConverter(Palette, DefaultBrush, true)
+public sealed class OrderStatusToForegroundConverter() :
+    StatusBrushConverter(OrderStatusPalette.Foreground, DefaultBrush, true)
 {
-    private static readonly Dictionary<string, SolidColorBrush> Palette = new(StringComparer.Ordinal)
-    {
-        [OrderStatus.PendingPayment] = CreateBrush(0x92, 0x40, 0x0E),
-        [OrderStatus.Confirmed] = CreateBrush(0x1E, 0x40, 0xAF),
-        [OrderStatus.Production] = CreateBrush(0x37, 0x30, 0xA3),
-        [OrderStatus.Ready] = CreateBrush(0x11, 0x5E, 0x59),
-        [OrderStatus.Delivered] = CreateBrush(0x16, 0x65, 0x34),
-        [OrderStatus.Cancelled] = CreateBrush(0x99, 0x1B, 0x1B),
-    };
     private static readonly SolidColorBrush DefaultBrush = CreateBrush(0x17, 0x23, 0x38);
+}
+
+internal static class OrderStatusPalette
+{
+    private static readonly (string Status, uint Background, uint Foreground)[] Colors =
+    [
+        (OrderStatus.PendingPayment, 0xFEF3C7, 0x92400E),
+        (OrderStatus.Confirmed, 0xDBEAFE, 0x1E40AF),
+        (OrderStatus.Production, 0xE0E7FF, 0x3730A3),
+        (OrderStatus.Ready, 0xCCFBF1, 0x115E59),
+        (OrderStatus.Delivered, 0xDCFCE7, 0x166534),
+        (OrderStatus.Cancelled, 0xFEE2E2, 0x991B1B)
+    ];
+
+    internal static readonly FrozenDictionary<string, SolidColorBrush> Background = Colors.ToFrozenDictionary(
+        color => color.Status, color => StatusBrushConverter.CreateBrush(color.Background), StringComparer.Ordinal);
+    internal static readonly FrozenDictionary<string, SolidColorBrush> Foreground = Colors.ToFrozenDictionary(
+        color => color.Status, color => StatusBrushConverter.CreateBrush(color.Foreground), StringComparer.Ordinal);
 }
 
 public sealed class OrderDeliveryModeToTextConverter : IValueConverter

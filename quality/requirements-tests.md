@@ -203,3 +203,11 @@ validation fallback and empty reference selection. All existing regressions and
 Business 94.27%, Data 96.77%. Reports are in `artifacts/sonar-debt-validation-01`
 and `artifacts/sonar-debt-coverage-01`. See [the issue/duplication/dependency review
 and server-validation limits](sonar-review.md). Integrated acceptance remains pending.
+
+PR #21's first Sonar analysis reported zero new issues and 94.6% new-code
+coverage, but failed on 3.9% new duplication in the two order palette maps.
+The follow-up uses one background/foreground table with immutable lookup maps.
+The same 626 cases pass; local line coverage is 8395/9360 (89.69%), App 86.88%,
+Business 94.27%, Data 96.77%. Fresh evidence is in
+`artifacts/sonar-palette-validation-01` and `artifacts/sonar-palette-coverage-01`.
+The next server analysis must confirm duplication and the Quality Gate.

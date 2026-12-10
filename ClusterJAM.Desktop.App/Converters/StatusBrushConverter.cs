@@ -26,4 +26,7 @@ public abstract class StatusBrushConverter(
         brush.Freeze();
         return brush;
     }
+
+    internal static SolidColorBrush CreateBrush(uint rgb) =>
+        CreateBrush((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 }

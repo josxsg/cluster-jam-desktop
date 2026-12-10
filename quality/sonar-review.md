@@ -83,3 +83,30 @@ findings, the overall ratings and the remaining duplication. A green PR alone
 does not prove that main's overall issue inventory has already been updated. Integrated QA in
 [admin-acceptance.md](admin-acceptance.md) remains pending. Backend services,
 Docker, shared infrastructure, secrets and release activation were not changed.
+
+## PR #21 follow-up: duplicated order palettes
+
+The first analysis at `4b13c83a230bd875b202087c6cb44c6b189c49eb` reported zero
+new issues and passed reliability/security/maintainability A, new-code coverage
+94.6% and hotspot review 100%. Build/test and installer CI also passed. The sole
+failed gate condition was new duplicated lines: 3.9%, above the 3% maximum.
+The duplicate API identified only the two order color maps, at lines 27–38
+and 41–52 of OrderStatusConverters.cs (18 duplicated new lines).
+
+The follow-up keeps one table pairing background/foreground RGB values per order
+state. Both converters select frozen lookup dictionaries built from that table;
+the original converter types, colors, fallbacks and whitespace handling remain.
+The shared RGB factory freezes every brush. FrozenDictionary is part of the
+existing framework; no package, rule, exclusion or threshold was changed.
+
+Existing focused palette/binding/regression checks: 28 passed. Full suite: 626
+passed with no failures/skips; format and strict Release build passed. Local
+line coverage is 8395/9360 (89.69%): App 86.88%, Business 94.27%, Data 96.77%.
+Evidence: `artifacts/sonar-palette-validation-01` and
+`artifacts/sonar-palette-coverage-01`. Server duplication and gate status must be
+confirmed by a new PR analysis after the owner's manual commit/push; no new
+percentage or successful server result is claimed from local tests.
+The local `0.1.0-ci.sonar.2` self-contained win-x64 preview also passed packaging
+checks and its SHA-256 matches the manifest, under `artifacts/sonar-palette-package-01`.
+It is unsigned and identifies the modified tree based on `4b13c83`; it was not
+installed or published.
