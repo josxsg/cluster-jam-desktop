@@ -98,4 +98,41 @@ public sealed class OrdersService(
         }
         return link;
     }
+
+    public Task<OrderStatusChangeResult> ChangeOrderStatusAsync(
+        Guid orderId,
+        string ifMatch,
+        string targetStatus,
+        CancellationToken cancellationToken = default)
+    {
+        OrdersValidation.ValidateOrderId(orderId);
+        var normalizedIfMatch = OrdersValidation.ValidateIfMatch(ifMatch);
+        var normalizedStatus = OrdersValidation.ValidateFulfillmentTargetStatus(targetStatus);
+        return client.ChangeOrderStatusAsync(orderId, normalizedIfMatch, normalizedStatus, cancellationToken);
+    }
+
+    public Task<VersionedResource<OrderDetail>> DispatchShipmentAsync(
+        Guid orderId,
+        string ifMatch,
+        string carrier,
+        string trackingNumber,
+        CancellationToken cancellationToken = default)
+    {
+        OrdersValidation.ValidateOrderId(orderId);
+        var normalizedIfMatch = OrdersValidation.ValidateIfMatch(ifMatch);
+        var input = new ShipmentDispatchInput(
+            OrdersValidation.ValidateCarrier(carrier),
+            OrdersValidation.ValidateTrackingNumber(trackingNumber));
+        return client.DispatchShipmentAsync(orderId, normalizedIfMatch, input, cancellationToken);
+    }
+
+    public Task<VersionedResource<OrderDetail>> ConfirmShipmentDeliveryAsync(
+        Guid orderId,
+        string ifMatch,
+        CancellationToken cancellationToken = default)
+    {
+        OrdersValidation.ValidateOrderId(orderId);
+        var normalizedIfMatch = OrdersValidation.ValidateIfMatch(ifMatch);
+        return client.ConfirmShipmentDeliveryAsync(orderId, normalizedIfMatch, cancellationToken);
+    }
 }

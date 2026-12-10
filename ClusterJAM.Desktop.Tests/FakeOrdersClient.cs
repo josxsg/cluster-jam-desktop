@@ -20,6 +20,9 @@ internal sealed class FakeOrdersClient : IOrdersClient
     public List<Guid> DetailCalls { get; } = [];
     public List<(Guid OrderId, Guid LineId)> ManufacturingCalls { get; } = [];
     public List<(Guid OrderId, Guid LineId, Guid ArtifactId)> DownloadLinkCalls { get; } = [];
+    public List<(Guid OrderId, string IfMatch, string TargetStatus)> StatusChangeCalls { get; } = [];
+    public List<(Guid OrderId, string IfMatch, ShipmentDispatchInput Input)> DispatchCalls { get; } = [];
+    public List<(Guid OrderId, string IfMatch)> DeliveryCalls { get; } = [];
 
     public Func<string?, int, int, CancellationToken, Task<IndexedPage<OrderSummary>>>? ListOrdersAsyncHandler
     {
@@ -37,6 +40,21 @@ internal sealed class FakeOrdersClient : IOrdersClient
     }
 
     public Func<Guid, Guid, Guid, CancellationToken, Task<OrderArtifactDownload>>? GetArtifactDownloadAsyncHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, string, string, CancellationToken, Task<OrderStatusChangeResult>>? ChangeOrderStatusAsyncHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, string, ShipmentDispatchInput, CancellationToken, Task<VersionedResource<OrderDetail>>>? DispatchShipmentAsyncHandler
+    {
+        get; set;
+    }
+
+    public Func<Guid, string, CancellationToken, Task<VersionedResource<OrderDetail>>>? ConfirmShipmentDeliveryAsyncHandler
     {
         get; set;
     }
@@ -102,6 +120,78 @@ internal sealed class FakeOrdersClient : IOrdersClient
         }
 
         return Task.FromResult(CreateSampleArtifactDownload(artifactId));
+    }
+
+    public Task<OrderStatusChangeResult> ChangeOrderStatusAsync(
+        Guid orderId,
+        string ifMatch,
+        string targetStatus,
+        CancellationToken cancellationToken = default)
+    {
+        StatusChangeCalls.Add((orderId, ifMatch, targetStatus));
+        if (ChangeOrderStatusAsyncHandler is not null)
+        {
+            return ChangeOrderStatusAsyncHandler(orderId, ifMatch, targetStatus, cancellationToken);
+        }
+
+        var accepted = targetStatus == OrderStatus.Production;
+        var detail = CreateSamplePickupDetail(orderId) with
+        {
+            Status = accepted ? OrderStatus.Confirmed : targetStatus,
+            ProductionPending = accepted,
+            Version = 4
+        };
+        return Task.FromResult(new OrderStatusChangeResult(detail, "\"order-v4\"", accepted));
+    }
+
+    public Task<VersionedResource<OrderDetail>> DispatchShipmentAsync(
+        Guid orderId,
+        string ifMatch,
+        ShipmentDispatchInput input,
+        CancellationToken cancellationToken = default)
+    {
+        DispatchCalls.Add((orderId, ifMatch, input));
+        if (DispatchShipmentAsyncHandler is not null)
+        {
+            return DispatchShipmentAsyncHandler(orderId, ifMatch, input, cancellationToken);
+        }
+
+        var detail = CreateSampleShippingDetail(orderId) with
+        {
+            Version = 7,
+            Shipment = new OrderShipmentProgress(
+                OrderShipmentState.Dispatched,
+                input.Carrier,
+                input.TrackingNumber,
+                DateTimeOffset.UtcNow,
+                null)
+        };
+        return Task.FromResult(new VersionedResource<OrderDetail>(detail, "\"order-v7\""));
+    }
+
+    public Task<VersionedResource<OrderDetail>> ConfirmShipmentDeliveryAsync(
+        Guid orderId,
+        string ifMatch,
+        CancellationToken cancellationToken = default)
+    {
+        DeliveryCalls.Add((orderId, ifMatch));
+        if (ConfirmShipmentDeliveryAsyncHandler is not null)
+        {
+            return ConfirmShipmentDeliveryAsyncHandler(orderId, ifMatch, cancellationToken);
+        }
+
+        var detail = CreateSampleShippingDetail(orderId) with
+        {
+            Status = OrderStatus.Delivered,
+            Version = 8,
+            Shipment = new OrderShipmentProgress(
+                OrderShipmentState.Delivered,
+                "Estafeta",
+                "EST-998877",
+                DateTimeOffset.UtcNow.AddDays(-1),
+                DateTimeOffset.UtcNow)
+        };
+        return Task.FromResult(new VersionedResource<OrderDetail>(detail, "\"order-v8\""));
     }
 
     public static OrderManufacturing CreateSampleManufacturing(Guid? orderId = null, Guid? lineId = null) =>
@@ -170,8 +260,8 @@ internal sealed class FakeOrdersClient : IOrdersClient
             orderId ?? OrderId,
             "JAM-000124",
             OrderStatus.Confirmed,
-            "CONFIRMADO",
-            "COMPLETADA",
+            OrderPaymentStatus.Paid,
+            OrderSagaStep.Completed,
             CancellationPending: false,
             ProductionPending: false,
             Version: 3,
@@ -208,8 +298,8 @@ internal sealed class FakeOrdersClient : IOrdersClient
             orderId ?? SecondOrderId,
             "JAM-000125",
             OrderStatus.Ready,
-            "CONFIRMADO",
-            "COMPLETADA",
+            OrderPaymentStatus.Paid,
+            OrderSagaStep.Completed,
             CancellationPending: false,
             ProductionPending: false,
             Version: 6,

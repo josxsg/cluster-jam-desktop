@@ -10,6 +10,7 @@ namespace ClusterJAM.Desktop.Data.Orders;
 public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClient
 {
     private static readonly HttpStatusCode[] OkOnly = [HttpStatusCode.OK];
+    private static readonly HttpStatusCode[] OkOrAccepted = [HttpStatusCode.OK, HttpStatusCode.Accepted];
 
     public async Task<IndexedPage<OrderSummary>> ListOrdersAsync(
         string? status = null,
@@ -89,6 +90,71 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
             RequireGuid(dto.ArtifactId, statusCode),
             RequireHttpsUri(dto.DownloadUrl, statusCode),
             RequireTimestamp(dto.ExpiresAt, statusCode));
+    }
+
+    public async Task<OrderStatusChangeResult> ChangeOrderStatusAsync(
+        Guid orderId,
+        string ifMatch,
+        string targetStatus,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<OrderDetailDto>(new ApiRequest
+        {
+            Method = HttpMethod.Patch,
+            RelativeUri = $"api/v1/admin/orders/{orderId:D}/status",
+            RouteTemplate = "/api/v1/admin/orders/{orderId}/status",
+            ExpectedStatuses = OkOrAccepted,
+            IfMatch = ifMatch,
+            AllowUnauthorizedRetry = false,
+            ContentFactory = ApiRequest.JsonBody(new ProductionStatusRequestDto(targetStatus))
+        }, cancellationToken).ConfigureAwait(false);
+
+        var detail = MapDetail(response.Value, (int)response.StatusCode);
+        return new OrderStatusChangeResult(
+            detail,
+            RequireETag(response),
+            response.StatusCode == HttpStatusCode.Accepted);
+    }
+
+    public async Task<VersionedResource<OrderDetail>> DispatchShipmentAsync(
+        Guid orderId,
+        string ifMatch,
+        ShipmentDispatchInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<OrderDetailDto>(new ApiRequest
+        {
+            Method = HttpMethod.Post,
+            RelativeUri = $"api/v1/admin/orders/{orderId:D}/shipment",
+            RouteTemplate = "/api/v1/admin/orders/{orderId}/shipment",
+            ExpectedStatuses = OkOnly,
+            IfMatch = ifMatch,
+            AllowUnauthorizedRetry = false,
+            ContentFactory = ApiRequest.JsonBody(new ShipmentDispatchRequestDto(input.Carrier, input.TrackingNumber))
+        }, cancellationToken).ConfigureAwait(false);
+
+        var detail = MapDetail(response.Value, (int)response.StatusCode);
+        return new VersionedResource<OrderDetail>(detail, RequireETag(response));
+    }
+
+    public async Task<VersionedResource<OrderDetail>> ConfirmShipmentDeliveryAsync(
+        Guid orderId,
+        string ifMatch,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.SendAsync<OrderDetailDto>(new ApiRequest
+        {
+            Method = HttpMethod.Post,
+            RelativeUri = $"api/v1/admin/orders/{orderId:D}/shipment/delivery",
+            RouteTemplate = "/api/v1/admin/orders/{orderId}/shipment/delivery",
+            ExpectedStatuses = OkOnly,
+            IfMatch = ifMatch,
+            AllowUnauthorizedRetry = false,
+            ContentFactory = ApiRequest.JsonBody(new ShipmentDeliveryRequestDto())
+        }, cancellationToken).ConfigureAwait(false);
+
+        var detail = MapDetail(response.Value, (int)response.StatusCode);
+        return new VersionedResource<OrderDetail>(detail, RequireETag(response));
     }
 
     private static string BuildListQuery(string? status, int page, int size)

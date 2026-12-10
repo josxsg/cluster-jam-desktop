@@ -55,6 +55,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("OrdersDetailPickup", 1180, 780)]
     [InlineData("OrdersDetailShipping", 1180, 780)]
     [InlineData("OrdersDetailShipping", 820, 620)]
+    [InlineData("OrdersDetailDispatchForm", 1180, 780)]
+    [InlineData("OrdersDetailDispatchForm", 820, 620)]
     [InlineData("OrdersManufacturing", 1180, 780)]
     [InlineData("OrdersManufacturing", 820, 620)]
     public Task OrdersWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
@@ -256,9 +258,12 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                     size,
                     2)),
                 GetOrderAsyncHandler = (orderId, _) => Task.FromResult(new VersionedResource<OrderDetail>(
-                    scenario == "OrdersDetailShipping"
-                        ? FakeOrdersClient.CreateSampleShippingDetail(orderId)
-                        : FakeOrdersClient.CreateSamplePickupDetail(orderId),
+                    scenario switch
+                    {
+                        "OrdersDetailShipping" => FakeOrdersClient.CreateSampleShippingDetail(orderId),
+                        "OrdersDetailDispatchForm" => FakeOrdersClient.CreateSampleShippingDetail(orderId) with { Shipment = null },
+                        _ => FakeOrdersClient.CreateSamplePickupDetail(orderId)
+                    },
                     "\"order-v6\""))
             };
             var ordersWorkspace = new OrdersWorkspaceViewModel(
@@ -271,7 +276,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             shell.SelectModuleCommand.Execute("Orders");
             await ordersWorkspace.OnActivatedAsync();
 
-            if (scenario is "OrdersDetailPickup" or "OrdersDetailShipping" or "OrdersManufacturing")
+            if (scenario is "OrdersDetailPickup" or "OrdersDetailShipping" or "OrdersDetailDispatchForm" or "OrdersManufacturing")
             {
                 await ordersWorkspace.OpenOrderDetailAsync(ordersWorkspace.List.Orders[0].Order);
                 if (scenario == "OrdersManufacturing" && ordersWorkspace.ActiveView is OrderDetailViewModel detailVm

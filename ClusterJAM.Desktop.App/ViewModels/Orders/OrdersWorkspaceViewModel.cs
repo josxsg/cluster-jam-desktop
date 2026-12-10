@@ -7,6 +7,7 @@ public sealed class OrdersWorkspaceViewModel : ObservableObject, IAdminWorkspace
 {
     private readonly OrdersService _ordersService;
     private readonly IOrderArtifactInteractionService? _artifactInteractions;
+    private readonly IOrderFulfillmentInteractionService? _fulfillmentInteractions;
     private object _activeView;
     private OrderDetailViewModel? _activeDetail;
     private OrderLineManufacturingViewModel? _activeManufacturing;
@@ -14,10 +15,12 @@ public sealed class OrdersWorkspaceViewModel : ObservableObject, IAdminWorkspace
 
     public OrdersWorkspaceViewModel(
         OrdersService ordersService,
-        IOrderArtifactInteractionService? artifactInteractions = null)
+        IOrderArtifactInteractionService? artifactInteractions = null,
+        IOrderFulfillmentInteractionService? fulfillmentInteractions = null)
     {
         _ordersService = ordersService;
         _artifactInteractions = artifactInteractions;
+        _fulfillmentInteractions = fulfillmentInteractions;
         List = new OrdersListViewModel(ordersService);
         List.OrderDetailRequested += OnOrderDetailRequested;
         _activeView = List;
@@ -47,9 +50,10 @@ public sealed class OrdersWorkspaceViewModel : ObservableObject, IAdminWorkspace
 
         DisposeActiveManufacturing();
         DisposeActiveDetail();
-        var detail = new OrderDetailViewModel(_ordersService, order.OrderId, order.Folio);
+        var detail = new OrderDetailViewModel(_ordersService, order.OrderId, order.Folio, _fulfillmentInteractions);
         detail.BackRequested += OnBackToListRequested;
         detail.LineManufacturingRequested += OnLineManufacturingRequested;
+        detail.OrderUpdated += OnOrderUpdated;
         _activeDetail = detail;
         ActiveView = detail;
         await detail.LoadAsync();
@@ -104,6 +108,8 @@ public sealed class OrdersWorkspaceViewModel : ObservableObject, IAdminWorkspace
 
     private void OnBackToListRequested(object? sender, EventArgs args) => ReturnToList();
 
+    private void OnOrderUpdated(object? sender, OrderDetail updated) => List.ApplyUpdatedOrder(updated);
+
     private void DisposeActiveManufacturing()
     {
         if (_activeManufacturing is not null)
@@ -120,6 +126,7 @@ public sealed class OrdersWorkspaceViewModel : ObservableObject, IAdminWorkspace
         {
             _activeDetail.BackRequested -= OnBackToListRequested;
             _activeDetail.LineManufacturingRequested -= OnLineManufacturingRequested;
+            _activeDetail.OrderUpdated -= OnOrderUpdated;
             _activeDetail.Dispose();
             _activeDetail = null;
         }

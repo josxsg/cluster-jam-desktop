@@ -56,7 +56,8 @@ public partial class App : Application
             var ordersService = new OrdersService(ordersClient, mediaDownloader);
             var ordersWorkspace = new OrdersWorkspaceViewModel(
                 ordersService,
-                new WpfOrderArtifactInteractionService());
+                new WpfOrderArtifactInteractionService(),
+                new WpfOrderFulfillmentInteractionService());
 
             MainWindow = new MainWindow(new ShellViewModel(_authentication, catalogWorkspace, ordersWorkspace));
             MainWindow.Show();
