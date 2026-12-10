@@ -11,6 +11,58 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
     private const string Route = "/api/v1/admin/template-versions";
     private static readonly HttpStatusCode[] OkOnly = [HttpStatusCode.OK];
 
+    public async Task<TemplateVersion> CreateTemplateAsync(CreateTemplateInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var payload = new
+        {
+            input.ProductId,
+            input.SizeId,
+            input.ExpectedVersion,
+            Front = WriteDimensions(input.Front),
+            Back = WriteDimensions(input.Back),
+            Zones = input.Zones.Select(zone => new
+            {
+                zone.Code,
+                Side = zone.Side == TemplateSide.Front ? "FRONT" : "BACK",
+                XMm = Mm(zone.XMm),
+                YMm = Mm(zone.YMm),
+                WidthMm = Mm(zone.Dimensions.WidthMm),
+                HeightMm = Mm(zone.Dimensions.HeightMm),
+                Sizes = zone.Sizes.Select(size => new
+                {
+                    Label = size.Label.ToString().ToUpperInvariant(),
+                    WidthMm = Mm(size.Dimensions.WidthMm),
+                    HeightMm = Mm(size.Dimensions.HeightMm),
+                    size.SurchargeCents
+                }).ToArray()
+            }).ToArray()
+        };
+        var response = await api.SendAsync<TemplateHeaderDto>(new ApiRequest
+        {
+            Method = HttpMethod.Post,
+            RelativeUri = Route.TrimStart('/'),
+            RouteTemplate = Route,
+            ExpectedStatuses = [HttpStatusCode.Created],
+            AllowUnauthorizedRetry = false,
+            ContentFactory = ApiRequest.JsonBody(payload)
+        }, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = MapVersion(response.Value);
+            if (result.Header.ProductId != input.ProductId || result.Header.SizeId != input.SizeId
+                || result.Header.Number != (long)input.ExpectedVersion + 1 || result.Header.Active)
+            {
+                throw Invalid();
+            }
+            return result;
+        }
+        catch (ApiException error) when (error.Code == "INVALID_RESPONSE")
+        {
+            throw new ApiException("INVALID_RESPONSE", 201);
+        }
+    }
+
     public async Task<CursorPage<TemplateHeader>> ListTemplatesAsync(
         Guid productId,
         int sizeId,
@@ -69,7 +121,13 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
         {
             throw Invalid();
         }
-        var zones = response.Value.Zones;
+        return MapVersion(response.Value);
+    }
+
+    private static TemplateVersion MapVersion(TemplateHeaderDto dto)
+    {
+        var header = MapHeader(dto);
+        var zones = dto.Zones;
         if (zones is null || zones.Count is < 1 or > 20)
         {
             throw Invalid();
@@ -140,4 +198,13 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
     }
 
     private static ApiException Invalid() => new("INVALID_RESPONSE", 200);
+
+    private static string Mm(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static object WriteDimensions(TemplateDimensions value) =>
+        new
+        {
+            WidthMm = Mm(value.WidthMm),
+            HeightMm = Mm(value.HeightMm)
+        };
 }

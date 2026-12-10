@@ -245,6 +245,114 @@ public sealed class PersonalizationTemplatesContractTests
         Assert.Equal(1, fake.Writes);
     }
 
+    [Theory]
+    [InlineData(0, "fr-FR")]
+    [InlineData(7, "es-MX")]
+    public async Task CreationUsesPinned201ContractExactCanonicalStringsAndNoAutomaticWriteReplay(
+        int expected, string culture)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var input = TemplateCreationFixture.Input(expected);
+            using var spec = JsonDocument.Parse(File.ReadAllText(
+                Path.Combine(AppContext.BaseDirectory, "Contracts", "personalization.v1.json")));
+            var operation = spec.RootElement.GetProperty("paths").GetProperty("/api/v1/admin/template-versions")
+                .GetProperty("post");
+            Assert.Contains("supabase-jwt", operation.GetProperty("security").ToString());
+            Assert.Equal("#/components/schemas/TemplateResponse", operation.GetProperty("responses")
+                .GetProperty("201").GetProperty("content").GetProperty("application/json")
+                .GetProperty("schema").GetProperty("$ref").GetString());
+            var properties = spec.RootElement.GetProperty("components").GetProperty("schemas")
+                .GetProperty("CreateTemplateRequest").GetProperty("required").EnumerateArray()
+                .Select(item => item.GetString()).Order().ToArray();
+            var response = JsonNode.Parse(DetailJson())!;
+            response["number"] = expected + 1;
+            HttpDiagnostic? diagnostic = null;
+            using var http = Http(async request =>
+            {
+                Assert.Equal(HttpMethod.Post, request.Method);
+                Assert.Equal("/api/v1/admin/template-versions", request.RequestUri!.AbsolutePath);
+                Assert.Equal("Bearer initial", request.Headers.Authorization?.ToString());
+                Assert.False(request.Headers.Contains("If-Match"));
+                Assert.False(request.Headers.Contains("Idempotency-Key"));
+                using var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+                var body = document.RootElement;
+                Assert.Equal(properties, body.EnumerateObject().Select(item => item.Name).Order());
+                Assert.Equal(ProductId, body.GetProperty("productId").GetGuid());
+                Assert.Equal(1, body.GetProperty("sizeId").GetInt32());
+                Assert.Equal(expected, body.GetProperty("expectedVersion").GetInt32());
+                Assert.Equal("300.125", body.GetProperty("front").GetProperty("widthMm").GetString());
+                Assert.Equal("400", body.GetProperty("back").GetProperty("heightMm").GetString());
+                var zone = body.GetProperty("zones")[0];
+                Assert.Equal("FRONT", zone.GetProperty("side").GetString());
+                Assert.Equal("BACK", body.GetProperty("zones")[1].GetProperty("side").GetString());
+                Assert.Equal("0", zone.GetProperty("xMm").GetString());
+                Assert.Equal("1.125", zone.GetProperty("yMm").GetString());
+                Assert.False(zone.TryGetProperty("id", out _));
+                Assert.Equal("LARGE", zone.GetProperty("sizes")[2].GetProperty("label").GetString());
+                Assert.Equal(2000, zone.GetProperty("sizes")[2].GetProperty("surchargeCents").GetInt64());
+                Assert.Equal(JsonValueKind.String, zone.GetProperty("sizes")[0].GetProperty("widthMm").ValueKind);
+                return Response(response.ToJsonString(), HttpStatusCode.Created);
+            });
+            var result = await Client(http, diagnostics: item => diagnostic = item).CreateTemplateAsync(input);
+            Assert.False(result.Header.Active);
+            Assert.Equal(expected + 1, result.Header.Number);
+            Assert.Equal("/api/v1/admin/template-versions", diagnostic!.Route);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData("productId")]
+    [InlineData("sizeId")]
+    [InlineData("number")]
+    [InlineData("active")]
+    [InlineData("zones")]
+    public async Task CreationRejectsForeignWrongVersionActiveOrMalformedResponses(string field)
+    {
+        var response = JsonNode.Parse(DetailJson())!;
+        response[field] = field switch
+        {
+            "productId" => JsonValue.Create(Guid.NewGuid()),
+            "sizeId" => JsonValue.Create(2),
+            "number" => JsonValue.Create(9),
+            "active" => JsonValue.Create(true),
+            _ => null
+        };
+        using var http = Http(_ => Task.FromResult(Response(response.ToJsonString(), HttpStatusCode.Created)));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Client(http).CreateTemplateAsync(
+            TemplateCreationFixture.Input()));
+        Assert.Equal("INVALID_RESPONSE", error.Code);
+        Assert.Equal(201, error.Status);
+    }
+
+    [Theory]
+    [InlineData(401)]
+    [InlineData(409)]
+    [InlineData(422)]
+    [InlineData(503)]
+    [InlineData(200)]
+    public async Task CreationPreservesFailuresAndNeverRefreshesOrReplays(int status)
+    {
+        var calls = 0;
+        var tokens = new Tokens();
+        using var http = Http(_ =>
+        {
+            calls++;
+            return Task.FromResult(Response("{}", (HttpStatusCode)status));
+        });
+        var error = await Assert.ThrowsAsync<ApiException>(() => Client(http, tokens).CreateTemplateAsync(
+            TemplateCreationFixture.Input()));
+        Assert.Equal(status, error.Status);
+        Assert.Equal(1, calls);
+        Assert.Equal(0, tokens.Refreshes);
+    }
+
     private static string DetailJson(bool active = false)
     {
         var size = new

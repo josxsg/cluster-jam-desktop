@@ -2,6 +2,8 @@ namespace ClusterJAM.Desktop.Business.Personalization;
 
 public interface IPersonalizationTemplatesClient
 {
+    Task<TemplateVersion> CreateTemplateAsync(CreateTemplateInput input, CancellationToken cancellationToken = default);
+
     Task<CursorPage<TemplateHeader>> ListTemplatesAsync(
         Guid productId,
         int sizeId,

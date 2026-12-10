@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.Business.Catalog;
@@ -20,6 +21,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
     private CatalogSizeRef? _selectedSize;
     private TemplateHeader? _selectedTemplate;
     private TemplateVersion? _detail;
+    private TemplateEditorViewModel? _editor;
     private Guid? _productCursor;
     private string? _nextCursor;
     private int _pageIndex;
@@ -42,6 +44,9 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
             () => _pageIndex > 0);
         ReadDetailCommand = Command(ReadDetailAsync, () => SelectedTemplate is not null);
         ToggleActiveCommand = Command(ToggleActiveAsync, () => Detail is not null && !_requiresReload);
+        OpenEditorCommand = Command(OpenEditorAsync, () => HasFilters);
+        CloseEditorCommand = new AsyncRelayCommand(CloseEditorAsync,
+            () => _active && !_disposed && Editor is { IsBusy: false }, ShowError);
     }
 
     public string SectionTitle => "Plantillas y zonas";
@@ -77,6 +82,43 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
     {
         get;
     }
+    public AsyncRelayCommand OpenEditorCommand
+    {
+        get;
+    }
+    public AsyncRelayCommand CloseEditorCommand
+    {
+        get;
+    }
+
+    public TemplateEditorViewModel? Editor
+    {
+        get => _editor;
+        private set
+        {
+            if (_editor is { } previous)
+            {
+                previous.PropertyChanged -= OnEditorChanged;
+                previous.Dispose();
+            }
+            _editor = value;
+            if (value is not null)
+            {
+                value.PropertyChanged += OnEditorChanged;
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsBrowsing));
+            OnPropertyChanged(nameof(CanChangeFilters));
+            OnPropertyChanged(nameof(EmptyMessage));
+            OnPropertyChanged(nameof(CloseEditorLabel));
+            NotifyCommands();
+        }
+    }
+
+    public bool IsBrowsing => Editor is null;
+    public string OpenEditorLabel => Detail is null ? "Nueva versión en blanco" : "Nueva versión copiando el detalle";
+    public string CloseEditorLabel => Editor?.SavedVersion is not null
+        ? "Volver al historial" : "Descartar borrador y volver al historial";
 
     public CatalogProduct? SelectedProduct
     {
@@ -111,6 +153,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
             {
                 CancelRequest();
                 ClearDetail();
+                Editor = null;
                 ErrorMessage = "";
                 SuccessMessage = "";
                 NotifyCommands();
@@ -126,6 +169,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
             SetProperty(ref _detail, value);
             OnPropertyChanged(nameof(DetailSummary));
             OnPropertyChanged(nameof(ActivationLabel));
+            OnPropertyChanged(nameof(OpenEditorLabel));
         }
     }
 
@@ -136,11 +180,11 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
 
     public string ActivationLabel => Detail?.Header.Active == true ? "Desactivar versión" : "Activar versión";
     public string PageLabel => $"Página {_pageIndex + 1} · {Templates.Count} versiones";
-    public string EmptyMessage => Templates.Count == 0
+    public string EmptyMessage => Templates.Count == 0 && IsBrowsing
         ? "No hay versiones cargadas. Selecciona prenda y talla y pulsa Consultar."
         : "";
     public bool HasFilters => SelectedProduct is not null && SelectedSize is not null;
-    public bool CanChangeFilters => !IsBusy;
+    public bool CanChangeFilters => !IsBusy && IsBrowsing;
 
     public bool IsBusy
     {
@@ -197,7 +241,51 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
     }
 
     private AsyncRelayCommand Command(Func<Task> execute, Func<bool>? condition = null) =>
-        new(execute, () => _active && !_disposed && !IsBusy && (condition?.Invoke() ?? true), ShowError);
+        new(execute, () => _active && !_disposed && !IsBusy && IsBrowsing && (condition?.Invoke() ?? true), ShowError);
+
+    private Task OpenEditorAsync()
+    {
+        var product = SelectedProduct!;
+        var size = SelectedSize!;
+        var source = Detail;
+        return RunAsync(async token =>
+        {
+            var latest = await _templates.FindLatestNumberAsync(product.Id, size.Id, token);
+            token.ThrowIfCancellationRequested();
+            if (latest == int.MaxValue)
+            {
+                throw new ApiException("TEMPLATE_VERSION_LIMIT", 409);
+            }
+            Editor = new TemplateEditorViewModel(_templates, product.Id, size.Id,
+                $"{product.Name} · talla {size.Code}", latest, source);
+        });
+    }
+
+    private async Task CloseEditorAsync()
+    {
+        var editor = Editor!;
+        var saved = editor.SavedVersion;
+        var reconcile = editor.RequiresReconciliation;
+        var sessionToken = _session.Token;
+        Editor = null;
+        if (saved is not null || reconcile)
+        {
+            await LoadPageAsync(null, 0);
+            if (!_disposed && !sessionToken.IsCancellationRequested)
+            {
+                SuccessMessage = saved is not null
+                    ? $"Versión {saved.Header.Number} creada inactiva. "
+                        + "Consulta el historial para revisarla y activarla."
+                    : "Revisa todas las páginas del historial antes de intentar crear otra versión.";
+            }
+        }
+    }
+
+    private void OnEditorChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(CloseEditorLabel));
+        CloseEditorCommand.NotifyCanExecuteChanged();
+    }
 
     private Task LoadCatalogAsync()
     {
@@ -368,6 +456,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
 
     private void ClearSeries()
     {
+        Editor = null;
         CancelRequest();
         Templates.Clear();
         _selectedTemplate = null;
@@ -432,6 +521,8 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         PreviousPageCommand.NotifyCanExecuteChanged();
         ReadDetailCommand.NotifyCanExecuteChanged();
         ToggleActiveCommand.NotifyCanExecuteChanged();
+        OpenEditorCommand.NotifyCanExecuteChanged();
+        CloseEditorCommand.NotifyCanExecuteChanged();
     }
 
     private static string Mm(decimal value) => value.ToString("0.###", CultureInfo.GetCultureInfo("es-MX"));

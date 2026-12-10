@@ -6,6 +6,23 @@ internal sealed class FakePersonalizationTemplatesClient : IPersonalizationTempl
 {
     public static readonly Guid TemplateId = Guid.Parse("11111111-1111-4111-8111-111111111111");
     public static readonly Guid OtherId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    public Func<CreateTemplateInput, CancellationToken, Task<TemplateVersion>>? CreateHandler
+    {
+        get; set;
+    }
+    public List<CreateTemplateInput> Creations { get; } = [];
+
+    public Task<TemplateVersion> CreateTemplateAsync(CreateTemplateInput input,
+        CancellationToken cancellationToken = default)
+    {
+        Creations.Add(input);
+        return CreateHandler?.Invoke(input, cancellationToken) ?? Task.FromResult(new TemplateVersion(
+            new TemplateHeader(Guid.NewGuid(), input.ProductId, input.SizeId, input.ExpectedVersion + 1,
+                false, input.Front, input.Back), input.Zones.Select(zone => new TemplateZone(Guid.NewGuid(),
+                zone.Code, zone.Side, zone.XMm, zone.YMm, zone.Dimensions, zone.Sizes.Select(size =>
+                    new TemplateAllowedSize(Guid.NewGuid(), size.Label, size.Dimensions, size.SurchargeCents, "MXN"))
+                    .ToArray())).ToArray()));
+    }
     public Func<Guid, int, string?, CancellationToken, Task<CursorPage<TemplateHeader>>>? ListHandler
     {
         get; set;

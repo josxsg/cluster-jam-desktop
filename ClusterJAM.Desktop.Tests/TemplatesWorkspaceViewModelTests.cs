@@ -341,6 +341,79 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
             }
         });
 
+    [Theory]
+    [InlineData("draft", 1180, 780)]
+    [InlineData("draft", 820, 620)]
+    [InlineData("conflict", 1180, 780)]
+    [InlineData("conflict", 820, 620)]
+    [InlineData("uncertain", 820, 620)]
+    [InlineData("saved", 820, 620)]
+    public Task TemplateEditorRendersWithoutBindingErrorsAcrossDraftAndSubmissionStates(
+        string scenario, int width, int height) => wpf.RunAsync(async () =>
+    {
+        using var listener = new BindingListener();
+        var source = PresentationTraceSources.DataBindingSource;
+        var previous = source.Switch.Level;
+        source.Switch.Level = SourceLevels.Error;
+        source.Listeners.Add(listener);
+        var fake = new FakePersonalizationTemplatesClient();
+        if (scenario is "conflict" or "uncertain")
+        {
+            fake.CreateHandler = (_, _) => throw new ApiException("FAILURE", scenario == "conflict" ? 409 : 503);
+        }
+        var auth = new AuthenticationService(new FakeAuthClient());
+        await auth.LoginAsync("admin@example.com", "Password123!");
+        using var vm = Workspace(fake);
+        using var shell = new ShellViewModel(auth, templatesWorkspace: vm);
+        var window = new MainWindow(shell);
+        try
+        {
+            shell.SelectModuleCommand.Execute("Templates");
+            await Ready(vm);
+            await Read(vm);
+            await vm.OpenEditorCommand.ExecuteAsync();
+            if (scenario != "draft")
+            {
+                await vm.Editor!.SaveCommand.ExecuteAsync();
+            }
+            var content = (FrameworkElement)window.Content;
+            content.Measure(new Size(width, height));
+            content.Arrange(new Rect(0, 0, width, height));
+            content.UpdateLayout();
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            var editorView = Find<TemplateEditorView>(content);
+            Assert.NotNull(editorView);
+            Assert.Same(vm.Editor, editorView.DataContext);
+            var zones = (ListBox)editorView.FindName("ZoneSelector");
+            Assert.True(zones.Focusable);
+            Assert.True(KeyboardNavigation.GetIsTabStop(zones));
+            var scroll = Find<ScrollViewer>(content)!;
+            scroll.ScrollToEnd();
+            content.UpdateLayout();
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            Assert.Empty(listener.Errors);
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(content);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            Directory.CreateDirectory("artifacts/screenshots");
+            using (var output = File.Create($"artifacts/screenshots/TemplateEditor-{scenario}-{width}.png"))
+            {
+                encoder.Save(output);
+            }
+            var editor = vm.Editor!;
+            await shell.LogoutCommand.ExecuteAsync();
+            Assert.Null(vm.Editor);
+            Assert.Empty(editor.Zones);
+        }
+        finally
+        {
+            window.Close();
+            source.Listeners.Remove(listener);
+            source.Switch.Level = previous;
+        }
+    });
+
     private static TemplatesWorkspaceViewModel Workspace(FakePersonalizationTemplatesClient? fake = null,
         FakeCatalogClient? catalog = null) => new(new PersonalizationTemplatesService(fake ?? new()),
             new CatalogService(catalog ?? new(), new FakeMediaDownloader()));

@@ -56,7 +56,8 @@ The catalog workspace includes products/variants, stock adjustments and history,
 product photos, colors and garment types. Orders includes list/detail, manufacturing
 downloads, production transitions and shipment management. Personalization includes
 prints and immutable print versions, plus template history and activation.
-Template version creation, reports and the dashboard remain pending increments.
+Template version creation includes a numeric zone/size editor. Reports and the
+dashboard remain pending increments.
 
 ### Template history and activation
 
@@ -80,16 +81,52 @@ read the detail again to confirm the server's state before writing again. A new
 filter/selection cancels obsolete work; logout clears products, sizes, history
 and detail, preventing late responses from repopulating the module.
 
-This increment implements list, detail and activation against the pinned
-`personalization.v1.json` contract. Creation of new template versions, including
-the zone/measurement editor, is a separate following branch. No buyer design
-editor or design-analysis operation is added.
+The four template-administration operations use the pinned `personalization.v1.json`
+contract. No buyer design editor or design-analysis operation is added.
+
+### Creating immutable template versions
+
+With a product and garment size selected, choose **Nueva versión en blanco**.
+If a historical detail is open, **Nueva versión copiando el detalle** makes an
+editable copy of that geometry and prices without modifying the source version.
+The editor identifies both the source and the latest confirmed series version.
+
+The backend's history is ordered by version number ascending. Before opening an
+editor, the service follows its cursor pages to obtain the current maximum
+number (zero for an empty series), using that value as `expectedVersion`.
+Malformed/repeated cursors and non-increasing version numbers fail explicitly.
+This read is cancellable; the backend still arbitrates concurrent creations.
+
+Enter the front/back dimensions, then add/edit 1–20 zones. Each zone has a code,
+side, X/Y position and dimensions, plus 1–3 unique Small/Medium/Large print sizes
+with their dimensions and MXN surcharges. The UI shows these labels in Spanish.
+Only coordinates may be zero; all measurements are bounded to 10000 mm with up
+to three decimal places. Codes are lowercase ASCII identifiers up to 40 characters
+and must be unique within a side. Zones on the same side cannot overlap (touching
+edges are allowed); zones must fit their side and print sizes must fit their zone.
+Money uses integer cents with no rounding. Localized decimal commas are normalized
+to exact canonical decimal strings for the API, without exponent/thousands syntax.
+
+**Crear versión inactiva** sends `POST /api/v1/admin/template-versions` and requires
+201 with the expected series/next version and inactive state. Existing versions
+remain unchanged. After success, another submission is disabled; return to history
+and activate the new version explicitly when ready. History starts at its first
+page, so a newly created version may be on a later page.
+
+A 409 preserves the draft and disables saving until the administrator explicitly
+updates the expected version and reviews the draft. Other definite rejections
+(400/401/403/404/422/429) preserve editable input. An uncertain response, timeout,
+unexpected success status or malformed creation result blocks resubmission: review
+the full history before starting a new draft. There is no automatic POST replay
+or invented idempotency contract. The discard button explicitly clears an unsaved
+draft; logout also cancels work and clears all editor state, ignoring late replies.
 
 Automated transport tests and WPF STA rendering cover this module at 1180x780
 and 820x620. Integrated manual acceptance still requires the real HTTPS gateway,
-an administrator account and an existing template series: verify filtering,
-pagination, geometry/prices, activation/deactivation, error recovery and logout.
-An empty series is valid and does not provide an activation acceptance fixture.
+an administrator account and an existing product/garment-size association: verify filtering,
+pagination, creation/copying, geometry/prices, activation/deactivation, error
+recovery and logout. An empty series is valid and can receive its first version;
+creating/activating against a real environment requires agreed test data.
 
 ## Validation
 
