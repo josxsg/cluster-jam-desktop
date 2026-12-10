@@ -1,14 +1,15 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/personalization-prints` (261 passing xUnit cases).
+Baseline updated on `feat/desktop/personalization-templates`; results are recorded below.
 This matrix describes the implemented administration client, not yet-unimplemented
-Personalization templates or Reports/Dashboard screens, or backend guarantees. A simulated
+template version creation or Reports/Dashboard screens, or backend guarantees. A simulated
 transport does not replace integrated acceptance against the real services.
 
 The inventory below counts the six operations of `IAuthClient`, the 24 operations of
 `ICatalogClient`, the seven administrative operations of `IOrdersClient`, and the ten
-operations of `IPersonalizationPrintsClient`, with one row per operation. Forty-one of
-these 47 operations have automated HTTP contract coverage (87.23%). The six catalog
+operations of `IPersonalizationPrintsClient`, and three operations of
+`IPersonalizationTemplatesClient`, with one row per operation. Forty-four of
+these 50 operations have automated HTTP contract coverage (88%). The six catalog
 color/type operations remain pending in this matrix and are scheduled for closure in
 `test/desktop/admin-acceptance`. This operation measure complements the functional flow
 evidence below; it is separate from Coverlet line coverage and does not claim that every
@@ -63,6 +64,12 @@ UI interaction or error path is covered.
 | RF30 | Read print version detail | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests |
 | RF30 | Read print version thumbnail metadata | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests |
 | RF30 | Request signed thumbnail URL (`201`) and download without Bearer | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests; PrintsWorkspaceViewModelTests |
+| RF30 | List template versions scoped to product and garment size | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
+| RF30 | Read template dimensions, zones and allowed print sizes/prices | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
+| RF30 | Activate/deactivate one template version (`PUT`, no automatic retry) | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
+
+Template version creation is pending the next branch; these rows do not claim
+complete RF30 coverage. No customer design-editor operation is part of this scope.
 
 Critical implemented flows have additional behavioral evidence:
 
@@ -80,10 +87,21 @@ Critical implemented flows have additional behavioral evidence:
 | Orders fulfillment, preconditions and shipping | OrdersContractTests, OrdersServiceTests, OrderFulfillmentTests and RenderingTests verify strict backend transition eligibility (`RECOLECCION` vs `ENVIO`), no manual payment confirmation or unauthorized admin cancellation, `If-Match` preconditions (`412`/`428` stale recovery), `202` pending production handling, `409`/`422` error mapping, no automatic retry on mutations, and synchronized detail/list refresh. |
 | Personalization prints, versions and thumbnails | PersonalizationPrintsContractTests, PersonalizationPrintsServiceTests, PrintsWorkspaceViewModelTests and RenderingTests verify all 10 endpoints against `personalization.v1.json`, PNG/JPEG magic-byte and 10 MB upload validation, `If-Match` preconditions (`412`/`428`), immutable version history with `expectedVersion` (`409` conflict recovery), signed thumbnail download without `Authorization: Bearer`, `FILE_NOT_READY` graceful handling, no automatic retries on writes, logout cancellation/cleanup, and STA rendering without binding errors. |
 
+
+Template evidence: PersonalizationTemplatesContractTests and TemplatesWorkspaceViewModelTests
+verify required product/size filters, cursor pagination, exact decimal measurements,
+invalid/foreign response rejection, no write replay after 401, explicit reload after
+uncertain activation, session/selection cancellation and STA rendering at both sizes
+without binding errors. Real-service acceptance remains pending.
+
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.
 Tests and diagnostic tools are not production application code. The initial
 measured result is 3439/4845 lines (70.98%): App 65.33%, Business 82.95%, Data
 84.93%. Future runs produce their own XML, HTML, JSON and Markdown summaries.
-The CI gate requires at least 70% overall, weighted by executable lines, and
-fails if one of the three production assemblies is missing from the report.
+The template-history increment measured 6843/8483 executable lines (80.67%):
+App 75.88%, Business 89.82%, Data 91.79%, with 324 passing xUnit cases and no
+failures or skips. The CI gate requires at least 70% overall, weighted by executable
+lines, and fails if one of the three production assemblies is missing or has no
+executable lines. Empty compiler-generated classes contribute zero lines; they
+do not change the denominator or exclude any handwritten application code.

@@ -68,11 +68,16 @@ public partial class App : Application
                 printsService,
                 new WpfPhotoInteractionService());
 
+            IPersonalizationTemplatesClient templatesClient = new PersonalizationTemplatesHttpClient(authenticatedApi);
+            var templatesWorkspace = new TemplatesWorkspaceViewModel(
+                new PersonalizationTemplatesService(templatesClient), catalogService);
+
             MainWindow = new MainWindow(new ShellViewModel(
                 _authentication,
                 catalogWorkspace,
                 ordersWorkspace,
-                printsWorkspace));
+                printsWorkspace,
+                templatesWorkspace));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

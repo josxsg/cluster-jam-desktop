@@ -53,8 +53,43 @@ on local sign-out, including when remote revocation cannot be confirmed. Session
 renew before expiry; concurrent requests share a serialized renewal operation.
 
 The catalog workspace includes products/variants, stock adjustments and history,
-product photos, colors and garment types. Orders, personalization and reports
-remain future administration modules.
+product photos, colors and garment types. Orders includes list/detail, manufacturing
+downloads, production transitions and shipment management. Personalization includes
+prints and immutable print versions, plus template history and activation.
+Template version creation, reports and the dashboard remain pending increments.
+
+### Template history and activation
+
+Open **Plantillas y zonas**, select a product and garment size from Catalog, then
+choose **Consultar**. Catalog products and template versions have independent
+pagination; **Más prendas** loads additional product choices. Personalization
+requires both `productId` and `sizeId`; there is no global template list. A size
+listed by Catalog does not guarantee compatibility with that product: the backend
+remains authoritative when activating a version.
+
+Select a version and choose **Ver zonas / recargar detalle** to read front/back
+dimensions, each zone's side, position, allowed print sizes and MXN surcharges.
+Measurements arrive as exact decimal strings in millimeters and are parsed with
+invariant `decimal`, never floating-point approximations. Historical versions
+are read-only. The activation button targets the selected immutable version;
+the API uses `PUT .../{templateId}/activation` with an `active` boolean, without
+an ETag precondition. It does not imply that other versions become inactive.
+
+Mutations are not retried automatically. After a failed or uncertain activation,
+read the detail again to confirm the server's state before writing again. A new
+filter/selection cancels obsolete work; logout clears products, sizes, history
+and detail, preventing late responses from repopulating the module.
+
+This increment implements list, detail and activation against the pinned
+`personalization.v1.json` contract. Creation of new template versions, including
+the zone/measurement editor, is a separate following branch. No buyer design
+editor or design-analysis operation is added.
+
+Automated transport tests and WPF STA rendering cover this module at 1180x780
+and 820x620. Integrated manual acceptance still requires the real HTTPS gateway,
+an administrator account and an existing template series: verify filtering,
+pagination, geometry/prices, activation/deactivation, error recovery and logout.
+An empty series is valid and does not provide an activation acceptance fixture.
 
 ## Validation
 

@@ -10,6 +10,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     private readonly IAdminWorkspace _catalogWorkspace;
     private readonly IAdminWorkspace? _ordersWorkspace;
     private readonly IAdminWorkspace? _printsWorkspace;
+    private readonly IAdminWorkspace? _templatesWorkspace;
     private readonly CancellationTokenSource _lifetime = new();
     private AdminModule _selectedModule = AdminModule.Catalog;
     private IAdminWorkspace _activeWorkspace;
@@ -23,12 +24,14 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         AuthenticationService authentication,
         IAdminWorkspace? catalogWorkspace = null,
         IAdminWorkspace? ordersWorkspace = null,
-        IAdminWorkspace? printsWorkspace = null)
+        IAdminWorkspace? printsWorkspace = null,
+        IAdminWorkspace? templatesWorkspace = null)
     {
         _authentication = authentication;
         _catalogWorkspace = catalogWorkspace ?? new CatalogModulePlaceholderViewModel();
         _ordersWorkspace = ordersWorkspace;
         _printsWorkspace = printsWorkspace;
+        _templatesWorkspace = templatesWorkspace;
         _activeWorkspace = _catalogWorkspace;
         _wasAuthenticatedAdmin = _authentication.HasActiveSession;
         Authentication = new AuthenticationViewModel(authentication);
@@ -80,6 +83,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(CatalogNavTag));
                 OnPropertyChanged(nameof(OrdersNavTag));
                 OnPropertyChanged(nameof(PrintsNavTag));
+                OnPropertyChanged(nameof(TemplatesNavTag));
             }
         }
     }
@@ -93,6 +97,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     public bool HasOrdersModule => _ordersWorkspace is not null;
 
     public bool HasPrintsModule => _printsWorkspace is not null;
+
+    public bool HasTemplatesModule => _templatesWorkspace is not null;
+
+    public string TemplatesNavTag => SelectedModule == AdminModule.Templates ? "Active" : "";
 
     public IAdminWorkspace ActiveWorkspace
     {
@@ -177,7 +185,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             return;
         }
         if ((module == AdminModule.Orders && _ordersWorkspace is null)
-            || (module == AdminModule.Prints && _printsWorkspace is null))
+            || (module == AdminModule.Prints && _printsWorkspace is null)
+            || (module == AdminModule.Templates && _templatesWorkspace is null))
         {
             return;
         }
@@ -186,6 +195,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         {
             AdminModule.Orders when _ordersWorkspace is not null => _ordersWorkspace,
             AdminModule.Prints when _printsWorkspace is not null => _printsWorkspace,
+            AdminModule.Templates when _templatesWorkspace is not null => _templatesWorkspace,
             AdminModule.Catalog => _catalogWorkspace,
             _ => _catalogWorkspace
         };
@@ -271,6 +281,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             _catalogWorkspace.OnSessionEnded();
             _ordersWorkspace?.OnSessionEnded();
             _printsWorkspace?.OnSessionEnded();
+            _templatesWorkspace?.OnSessionEnded();
             if (_authentication.LastEndReason == SessionEndReason.IdleTimeout)
             {
                 Authentication.ShowNotice(
@@ -347,6 +358,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         if (_printsWorkspace is IDisposable disposablePrintsWorkspace)
         {
             disposablePrintsWorkspace.Dispose();
+        }
+        if (_templatesWorkspace is IDisposable disposableTemplatesWorkspace)
+        {
+            disposableTemplatesWorkspace.Dispose();
         }
     }
 }
