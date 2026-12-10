@@ -7,6 +7,8 @@ namespace ClusterJAM.Desktop.Tests;
 
 public sealed class CatalogReferencesTests
 {
+    private static readonly string[] TypeConflictCalls = ["GetType", "EditType", "GetType"];
+    private static readonly string[] ColorConflictCalls = ["GetColor", "EditColor", "GetColor"];
     [Fact]
     public async Task InvalidationNeverWaitsForAnInFlightReadAndOldReadCannotRepopulateCache()
     {
@@ -122,8 +124,86 @@ public sealed class CatalogReferencesTests
             Assert.False(editor.IsStaleConflict);
             Assert.Equal("Negro", editor.Name);
         }
-        Assert.Equal(type ? new[] { "GetType", "EditType", "GetType" }
-            : new[] { "GetColor", "EditColor", "GetColor" }, fake.ReferenceCalls);
+        Assert.Equal(type ? TypeConflictCalls : ColorConflictCalls, fake.ReferenceCalls);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task LiveEditorCommandFailuresKeepDraftsSanitizeErrorsAndAllowRecovery(
+        bool type, bool reload, bool cancelledElsewhere)
+    {
+        var fake = new FakeCatalogClient
+        {
+            BeforeReferenceOperation = (_, _) => Task.FromException(cancelledElsewhere
+                ? new OperationCanceledException("private-transport-detail")
+                : new InvalidOperationException("private-transport-detail"))
+        };
+        var service = new CatalogService(fake, new FakeMediaDownloader());
+        using var color = new ColorEditorViewModel(service, fake.References.Colors[0], "\"c-1-0\"");
+        using var garment = new GarmentTypeEditorViewModel(service, fake.References.Types[0], "\"t-1-0\"");
+        color.Name = "Borrador local";
+        garment.Name = "Borrador local";
+        var saved = 0;
+        color.ColorSaved += (_, _) => saved++;
+        garment.TypeSaved += (_, _) => saved++;
+        var command = type
+            ? (reload ? garment.ReloadCurrentCommand : garment.SaveCommand)
+            : (reload ? color.ReloadCurrentCommand : color.SaveCommand);
+
+        await command.ExecuteAsync();
+
+        var error = type ? garment.ErrorMessage : color.ErrorMessage;
+        Assert.Contains("error inesperado", error);
+        Assert.DoesNotContain("private-transport-detail", error);
+        Assert.Equal("Borrador local", type ? garment.Name : color.Name);
+        Assert.False(type ? garment.IsBusy : color.IsBusy);
+        Assert.False(type ? garment.IsStaleConflict : color.IsStaleConflict);
+        Assert.Equal(0, saved);
+        Assert.True(command.CanExecute(null));
+
+        fake.BeforeReferenceOperation = null;
+        await command.ExecuteAsync();
+
+        Assert.Empty(type ? garment.ErrorMessage : color.ErrorMessage);
+        Assert.Equal(1, saved);
+        Assert.Equal(reload ? (type ? "Playera" : "Negro") : "Borrador local", type ? garment.Name : color.Name);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReferenceListFailureWithoutSessionCancellationShowsErrorAndCanBeRetried(bool cancelledElsewhere)
+    {
+        var fake = new FakeCatalogClient
+        {
+            BeforeReferences = () => Task.FromException(cancelledElsewhere
+                ? new OperationCanceledException("private-transport-detail")
+                : new InvalidOperationException("private-transport-detail"))
+        };
+        using var references = new CatalogReferencesViewModel(new CatalogService(fake, new FakeMediaDownloader()));
+
+        await references.ReloadCommand.ExecuteAsync();
+
+        Assert.Contains("error inesperado", references.ErrorMessage);
+        Assert.DoesNotContain("private-transport-detail", references.ErrorMessage);
+        Assert.False(references.IsBusy);
+        Assert.Empty(references.Colors);
+        Assert.Empty(references.Types);
+        Assert.True(references.ReloadCommand.CanExecute(null));
+
+        fake.BeforeReferences = null;
+        await references.ReloadCommand.ExecuteAsync();
+
+        Assert.Empty(references.ErrorMessage);
+        Assert.Equal(2, references.Colors.Count);
+        Assert.Equal(2, references.Types.Count);
     }
 
     [Theory]

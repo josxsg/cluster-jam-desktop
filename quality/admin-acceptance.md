@@ -77,6 +77,13 @@ with a dirty working tree based on `7053f28`, not a published release or the
 future clean PR commit. Full local suite: 595 passed, no failures/skips;
 8520/9512 executable lines (89.57%) covered, without new exclusions.
 
+PR #20's first build/test and installer validation jobs passed. Its Sonar gate
+failed only on new-code coverage (79.2% vs >=80%). A tests-only follow-up adds ten
+failure/recovery cases: 605 local cases pass, overall line coverage is 89.79%,
+and the local estimate on Sonar's same new lines/conditions is 88.89%. A fresh
+server analysis is pending the owner's commit/push. These figures do not replace
+the integrated checks above or change the version/scope of the local installer.
+
 The [earlier Windows 11 acceptance](windows-install-acceptance.md) covers a prior
 authentication-only package and remains valid only for its recorded version and
 scope. It is not evidence that the current six-module frontend has been tested

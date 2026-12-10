@@ -179,3 +179,17 @@ and no failures or skips. Results: `artifacts/admin-validation-01` and
 `artifacts/admin-coverage-01`. Format, strict Release build, the weighted >=70%
 gate and its regression checks passed without new exclusions or threshold changes.
 Integrated acceptance remains pending as listed in [the checklist](admin-acceptance.md).
+
+PR #20 initially failed only Sonar's new-code coverage condition (79.2%, required
+>=80%); reliability, security, maintainability, duplication and hotspot conditions
+passed. This is different from the overall line-coverage gate. Ten additional
+reference-command regression cases verify sanitized unexpected/cancellation errors,
+draft retention, no success events on failure and explicit successful recovery.
+The revised full suite passes 605 cases with 8541/9512 lines (89.79%): App 87.07%,
+Business 94.27%, Data 96.79%. Format and strict Release build also passed.
+Fresh results: `artifacts/admin-sonar-validation-01` and
+`artifacts/admin-sonar-coverage-01`. Using the same new-line coordinates returned
+by Sonar, local line/condition coverage changes from 114/144 (79.17%, matching
+Sonar's rounded 79.2%) to 128/144 (88.89%). This is a local estimate, not a new
+server Quality Gate result; the PR must be analyzed again after the manual push.
+No production code, gate threshold, exclusion or workflow was changed for this fix.
