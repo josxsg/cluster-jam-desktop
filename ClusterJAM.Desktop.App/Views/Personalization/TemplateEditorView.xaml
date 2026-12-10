@@ -1,0 +1,126 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Personalization.TemplateEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Personalization">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate DataType="{x:Type vm:TemplateDimensionsEditor}">
+                <WrapPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="Ancho (mm)" />
+                        <TextBox Width="100" Text="{Binding WidthText, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="20" AutomationProperties.Name="Ancho en milímetros" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="Alto (mm)" />
+                        <TextBox Width="100" Text="{Binding HeightText, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="20" AutomationProperties.Name="Alto en milímetros" />
+                    </StackPanel>
+                </WrapPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Style="{StaticResource CardBorder}">
+        <StackPanel>
+            <TextBlock Text="Crear una versión de plantilla" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding SeriesLabel}" TextWrapping="Wrap" Margin="0,4,0,4" />
+            <TextBlock Text="{Binding VersionSummary}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SourceLabel}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <TextBlock Text="Las versiones anteriores se conservan. Medidas en mm: hasta 10000, con tres decimales y sin separadores de miles."
+                       TextWrapping="Wrap" Margin="0,6,0,12" />
+            <StackPanel IsEnabled="{Binding CanEdit}">
+                <GroupBox Header="Frente" Margin="0,0,0,8">
+                    <ContentControl Content="{Binding Front}" Margin="8" />
+                </GroupBox>
+                <GroupBox Header="Espalda" Margin="0,0,0,8">
+                    <ContentControl Content="{Binding Back}" Margin="8" />
+                </GroupBox>
+                <TextBlock Text="Zonas (1 a 20)" FontWeight="SemiBold" Margin="0,4,0,6" />
+                <ListBox x:Name="ZoneSelector" ItemsSource="{Binding Zones}" DisplayMemberPath="Code"
+                         IsTabStop="True" KeyboardNavigation.TabNavigation="Once"
+                         SelectedItem="{Binding SelectedZone}" MaxHeight="110" MinHeight="50"
+                         AutomationProperties.Name="Zona a editar" />
+                <WrapPanel Margin="0,8,0,12">
+                    <Button Content="Agregar zona" Command="{Binding AddZoneCommand}" Margin="0,0,8,0" />
+                    <Button Content="Quitar zona seleccionada" Command="{Binding RemoveZoneCommand}" />
+                </WrapPanel>
+                <StackPanel DataContext="{Binding SelectedZone}">
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,8">
+                            <TextBlock Text="Código (minúsculas, números o guion)" />
+                            <TextBox Width="230" Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="40" AutomationProperties.Name="Código de zona" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,8">
+                            <TextBlock Text="Cara" />
+                            <ComboBox Width="120" ItemsSource="{Binding Sides}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding Side}"
+                                      AutomationProperties.Name="Cara de zona" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,8">
+                            <TextBlock Text="Posición X (mm)" />
+                            <TextBox Width="100" Text="{Binding XText, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="20" AutomationProperties.Name="Coordenada X de zona" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,8">
+                            <TextBlock Text="Posición Y (mm)" />
+                            <TextBox Width="100" Text="{Binding YText, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="20" AutomationProperties.Name="Coordenada Y de zona" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <ContentControl Content="{Binding Dimensions}" />
+                    <TextBlock Text="Tamaños permitidos y recargos (1 a 3, etiquetas únicas)"
+                               FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,8" />
+                    <ItemsControl ItemsSource="{Binding Sizes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,12">
+                                    <WrapPanel>
+                                        <StackPanel Margin="0,0,12,8">
+                                            <TextBlock Text="Tamaño de estampado" />
+                                            <ComboBox Width="120" ItemsSource="{Binding Labels}"
+                                                      DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Label}"
+                                                      AutomationProperties.Name="Tamaño permitido" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,12,8">
+                                            <TextBlock Text="Recargo (MXN)" />
+                                            <TextBox Width="140" MaxLength="20"
+                                                     Text="{Binding SurchargeText, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Recargo del tamaño en MXN" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <ContentControl Content="{Binding Dimensions}" />
+                                    <Button Content="Quitar tamaño" HorizontalAlignment="Left"
+                                            Command="{Binding DataContext.RemoveSizeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Agregar tamaño permitido" Command="{Binding AddSizeCommand}"
+                            HorizontalAlignment="Left" Margin="0,0,0,12" />
+                </StackPanel>
+            </StackPanel>
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                         Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}" />
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                       Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
+                       TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
+                       Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
+                       TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+            <WrapPanel>
+                <Button Content="Crear versión inactiva" Command="{Binding SaveCommand}"
+                        Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
+                <Button Content="Actualizar versión esperada" Command="{Binding RefreshExpectedCommand}"
+                        Margin="0,0,0,8" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

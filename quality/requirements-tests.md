@@ -1,15 +1,15 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/personalization-templates`; results are recorded below.
+Baseline updated on `feat/desktop/personalization-template-editor`; results are recorded below.
 This matrix describes the implemented administration client, not yet-unimplemented
-template version creation or Reports/Dashboard screens, or backend guarantees. A simulated
+Reports/Dashboard screens, or backend guarantees. A simulated
 transport does not replace integrated acceptance against the real services.
 
 The inventory below counts the six operations of `IAuthClient`, the 24 operations of
 `ICatalogClient`, the seven administrative operations of `IOrdersClient`, and the ten
-operations of `IPersonalizationPrintsClient`, and three operations of
-`IPersonalizationTemplatesClient`, with one row per operation. Forty-four of
-these 50 operations have automated HTTP contract coverage (88%). The six catalog
+operations of `IPersonalizationPrintsClient`, and four operations of
+`IPersonalizationTemplatesClient`, with one row per operation. Forty-five of
+these 51 operations have automated HTTP contract coverage (88.24%). The six catalog
 color/type operations remain pending in this matrix and are scheduled for closure in
 `test/desktop/admin-acceptance`. This operation measure complements the functional flow
 evidence below; it is separate from Coverlet line coverage and does not claim that every
@@ -67,9 +67,10 @@ UI interaction or error path is covered.
 | RF30 | List template versions scoped to product and garment size | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
 | RF30 | Read template dimensions, zones and allowed print sizes/prices | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
 | RF30 | Activate/deactivate one template version (`PUT`, no automatic retry) | PersonalizationTemplatesContractTests; TemplatesWorkspaceViewModelTests |
+| RF30 | Create immutable template version with zones, measures and prices (`POST`, `expectedVersion`) | PersonalizationTemplatesContractTests; TemplateCreationTests; TemplateEditorTests; TemplatesWorkspaceViewModelTests |
 
-Template version creation is pending the next branch; these rows do not claim
-complete RF30 coverage. No customer design-editor operation is part of this scope.
+No customer design-editor operation is part of this administration scope. Real-service
+acceptance is still required to confirm integrated RF30 behavior.
 
 Critical implemented flows have additional behavioral evidence:
 
@@ -94,6 +95,15 @@ invalid/foreign response rejection, no write replay after 401, explicit reload a
 uncertain activation, session/selection cancellation and STA rendering at both sizes
 without binding errors. Real-service acceptance remains pending.
 
+Template-creation evidence: TemplateCreationTests validate exact bounded geometry,
+zone/code/size uniqueness, containment, same-side overlap and money precision/overflow,
+plus ascending cursor traversal for the latest version. PersonalizationTemplatesContractTests
+verify the pinned POST/201 schema, canonical decimal strings under multiple cultures,
+no write replay, response identity/version/state checks and preservation of HTTP errors.
+TemplateEditorTests and STA rendering cover draft copies, local validation, 409 recovery
+without draft loss, uncertain-result blocking, explicit history return and late replies
+after logout in editor preparation, creation and expected-version refresh.
+
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.
 Tests and diagnostic tools are not production application code. The initial
@@ -105,3 +115,8 @@ failures or skips. The CI gate requires at least 70% overall, weighted by execut
 lines, and fails if one of the three production assemblies is missing or has no
 executable lines. Empty compiler-generated classes contribute zero lines; they
 do not change the denominator or exclude any handwritten application code.
+
+The version-editor increment measured 7303/8944 executable lines (81.65%):
+App 77.09%, Business 90.59%, Data 92.12%, with 408 passing xUnit cases and no
+failures or skips. Reports are generated in fresh directories; these local
+results do not substitute for the PR's Sonar Quality Gate or integrated QA.
