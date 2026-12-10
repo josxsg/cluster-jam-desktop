@@ -143,7 +143,7 @@ public sealed class ApiHttpTransport(
             validationErrors);
     }
 
-    private static IReadOnlyList<string>? SanitizeValidationErrors(string[]? errors)
+    private static List<string>? SanitizeValidationErrors(string[]? errors)
     {
         if (errors is null || errors.Length == 0)
         {

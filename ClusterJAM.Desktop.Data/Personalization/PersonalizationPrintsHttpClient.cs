@@ -5,6 +5,7 @@ using ClusterJAM.Desktop.Business.Common;
 using ClusterJAM.Desktop.Business.Errors;
 using ClusterJAM.Desktop.Business.Personalization;
 using ClusterJAM.Desktop.Data.Http;
+using static ClusterJAM.Desktop.Data.Http.ApiResponseValidation;
 
 namespace ClusterJAM.Desktop.Data.Personalization;
 
@@ -222,7 +223,7 @@ public sealed class PersonalizationPrintsHttpClient(AuthenticatedApiExecutor api
         return payload;
     }
 
-    private static HttpContent BuildUploadMultipart(ValidatedImageUpload upload)
+    private static MultipartFormDataContent BuildUploadMultipart(ValidatedImageUpload upload)
     {
         var form = new MultipartFormDataContent();
         var fileContent = new ByteArrayContent(upload.Content);
@@ -270,18 +271,8 @@ public sealed class PersonalizationPrintsHttpClient(AuthenticatedApiExecutor api
     private static bool RequireBool(bool? value, int statusCode) =>
         value ?? throw new ApiException("INVALID_RESPONSE", statusCode);
 
-    private static Guid RequireGuid(Guid? value, int statusCode) =>
-        value is { } guid && guid != Guid.Empty
-            ? guid
-            : throw new ApiException("INVALID_RESPONSE", statusCode);
 
-    private static string RequireText(string? value, int statusCode) =>
-        string.IsNullOrWhiteSpace(value)
-            ? throw new ApiException("INVALID_RESPONSE", statusCode)
-            : value.Trim();
 
-    private static string? NormalizeOptional(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static int RequirePositive(int? value, int statusCode) =>
         value is > 0 ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);

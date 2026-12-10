@@ -125,7 +125,7 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
                 var root = (DependencyObject)window.Content;
                 FindDescendant<TextBox>(root, "EmailInput").Text = "admin@example.com";
                 var password = FindDescendant<PasswordBox>(root, "PasswordInput");
-                foreach (var attempt in new[] { 1, 2 })
+                for (var attempt = 1; attempt <= 2; attempt++)
                 {
                     password.Password = "SyntheticPassword123!";
                     Assert.Equal(password.Password, viewModel.Password);

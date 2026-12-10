@@ -501,7 +501,7 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
         return new PhotoLinks(imageUrl, thumbnailUrl, dto.ExpiresAt);
     }
 
-    private static HttpContent BuildPhotoMultipart(string fileName, string contentType, byte[] content)
+    private static MultipartFormDataContent BuildPhotoMultipart(string fileName, string contentType, byte[] content)
     {
         var form = new MultipartFormDataContent();
         var fileContent = new ByteArrayContent(content);

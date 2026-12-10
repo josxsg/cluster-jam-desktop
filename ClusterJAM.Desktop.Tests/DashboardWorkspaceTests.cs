@@ -33,7 +33,9 @@ public sealed class DashboardWorkspaceTests(WpfUiFixture wpf)
         await vm.OnActivatedAsync();
         Assert.Equal(new DateTime(2026, 11, 10), vm.FromDate);
         Assert.Equal(new DateTime(2026, 12, 9), vm.ToDate);
-        Assert.Equal(new[] { "financial", "orders" }, fake.Requests.Select(request => request.Name));
+        Assert.Collection(fake.Requests,
+            request => Assert.Equal("financial", request.Name),
+            request => Assert.Equal("orders", request.Name));
         Assert.Equal(fake.Requests[0].Interval, fake.Requests[1].Interval);
         Assert.Equal("$123.45 MXN", vm.Payments);
         Assert.Equal("$200.00 MXN", vm.Refunds);

@@ -5,7 +5,7 @@ using ClusterJAM.Desktop.Business.Errors;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
 
-public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
+public sealed class CatalogProductsViewModel : CatalogListViewModel, IDisposable
 {
     public const int DefaultPageSize = 20;
 
@@ -21,8 +21,6 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
     private CatalogProductRowViewModel? _selectedProduct;
     private string _errorMessage = "";
     private string _infoMessage = "";
-    private bool _isBusy;
-    private bool _isLoadingMore;
     private bool _hasLoadedOnce;
     private bool _disposed;
 
@@ -164,35 +162,6 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _infoMessage, value);
     }
 
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                OnPropertyChanged(nameof(IsIdle));
-                OnPropertyChanged(nameof(ShowEmptyState));
-                NotifyCommands();
-            }
-        }
-    }
-
-    public bool IsLoadingMore
-    {
-        get => _isLoadingMore;
-        private set
-        {
-            if (SetProperty(ref _isLoadingMore, value))
-            {
-                OnPropertyChanged(nameof(IsIdle));
-                NotifyCommands();
-            }
-        }
-    }
-
-    public bool IsIdle => !IsBusy && !IsLoadingMore;
-
     public bool HasMorePages => _nextCursor is not null;
 
     public int LoadedCount => _loadedProducts.Count;
@@ -240,7 +209,7 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool ShowEmptyState =>
+    public override bool ShowEmptyState =>
         !IsBusy && _hasLoadedOnce && string.IsNullOrEmpty(ErrorMessage) && FilteredProducts.Count == 0;
 
     public string EmptyStateTitle => HasActiveFilters
@@ -534,7 +503,7 @@ public sealed class CatalogProductsViewModel : ObservableObject, IDisposable
         };
     }
 
-    private void NotifyCommands()
+    protected override void NotifyCommands()
     {
         ReloadCommand.NotifyCanExecuteChanged();
         LoadMoreCommand.NotifyCanExecuteChanged();

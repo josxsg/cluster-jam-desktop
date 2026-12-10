@@ -59,11 +59,11 @@ public sealed class DailyPaymentsChart : FrameworkElement
         }
     }
 
-    private static void DrawSeries(DrawingContext drawing, IReadOnlyList<double> values,
+    private static void DrawSeries(DrawingContext drawing, double[] values,
         double width, double height, double left, double top, Pen pen)
     {
         var points = values.Select((value, index) => new Point(
-            left + (values.Count == 1 ? width / 2 : width * index / (values.Count - 1)),
+            left + (values.Length == 1 ? width / 2 : width * index / (values.Length - 1)),
             top + height * (1 - value))).ToArray();
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())

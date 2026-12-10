@@ -19,56 +19,24 @@ public sealed class CatalogStatusToTextConverter : IValueConverter
         Binding.DoNothing;
 }
 
-public sealed class CatalogStatusToBackgroundConverter : IValueConverter
+public sealed class CatalogStatusToBackgroundConverter() : StatusBrushConverter(Palette, DefaultBrush, false)
 {
-    private static readonly SolidColorBrush DraftBrush = CreateBrush(0xFE, 0xF3, 0xC7);
-    private static readonly SolidColorBrush PublishedBrush = CreateBrush(0xDC, 0xFC, 0xE7);
-    private static readonly SolidColorBrush RetiredBrush = CreateBrush(0xE2, 0xE8, 0xF0);
-    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0xF1, 0xF5, 0xF9);
-
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value?.ToString()?.ToUpperInvariant() switch
-        {
-            "DRAFT" => DraftBrush,
-            "PUBLISHED" => PublishedBrush,
-            "RETIRED" => RetiredBrush,
-            _ => DefaultBrush
-        };
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-
-    private static SolidColorBrush CreateBrush(byte r, byte g, byte b)
+    private static readonly Dictionary<string, SolidColorBrush> Palette = new(StringComparer.Ordinal)
     {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
+        ["DRAFT"] = CreateBrush(0xFE, 0xF3, 0xC7),
+        ["PUBLISHED"] = CreateBrush(0xDC, 0xFC, 0xE7),
+        ["RETIRED"] = CreateBrush(0xE2, 0xE8, 0xF0),
+    };
+    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0xF1, 0xF5, 0xF9);
 }
 
-public sealed class CatalogStatusToForegroundConverter : IValueConverter
+public sealed class CatalogStatusToForegroundConverter() : StatusBrushConverter(Palette, DefaultBrush, false)
 {
-    private static readonly SolidColorBrush DraftBrush = CreateBrush(0x92, 0x40, 0x0E);
-    private static readonly SolidColorBrush PublishedBrush = CreateBrush(0x16, 0x65, 0x34);
-    private static readonly SolidColorBrush RetiredBrush = CreateBrush(0x47, 0x55, 0x69);
-    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0x17, 0x23, 0x38);
-
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value?.ToString()?.ToUpperInvariant() switch
-        {
-            "DRAFT" => DraftBrush,
-            "PUBLISHED" => PublishedBrush,
-            "RETIRED" => RetiredBrush,
-            _ => DefaultBrush
-        };
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-
-    private static SolidColorBrush CreateBrush(byte r, byte g, byte b)
+    private static readonly Dictionary<string, SolidColorBrush> Palette = new(StringComparer.Ordinal)
     {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
+        ["DRAFT"] = CreateBrush(0x92, 0x40, 0x0E),
+        ["PUBLISHED"] = CreateBrush(0x16, 0x65, 0x34),
+        ["RETIRED"] = CreateBrush(0x47, 0x55, 0x69),
+    };
+    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0x17, 0x23, 0x38);
 }
