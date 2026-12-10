@@ -6,5 +6,6 @@ public enum AdminModule
     Orders,
     Prints,
     Templates,
-    Reports
+    Reports,
+    Dashboard
 }

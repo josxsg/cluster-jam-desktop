@@ -12,6 +12,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     private readonly IAdminWorkspace? _printsWorkspace;
     private readonly IAdminWorkspace? _templatesWorkspace;
     private readonly IAdminWorkspace? _reportsWorkspace;
+    private readonly IAdminWorkspace? _dashboardWorkspace;
     private readonly CancellationTokenSource _lifetime = new();
     private AdminModule _selectedModule = AdminModule.Catalog;
     private IAdminWorkspace _activeWorkspace;
@@ -27,7 +28,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         IAdminWorkspace? ordersWorkspace = null,
         IAdminWorkspace? printsWorkspace = null,
         IAdminWorkspace? templatesWorkspace = null,
-        IAdminWorkspace? reportsWorkspace = null)
+        IAdminWorkspace? reportsWorkspace = null,
+        IAdminWorkspace? dashboardWorkspace = null)
     {
         _authentication = authentication;
         _catalogWorkspace = catalogWorkspace ?? new CatalogModulePlaceholderViewModel();
@@ -35,6 +37,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         _printsWorkspace = printsWorkspace;
         _templatesWorkspace = templatesWorkspace;
         _reportsWorkspace = reportsWorkspace;
+        _dashboardWorkspace = dashboardWorkspace;
         _activeWorkspace = _catalogWorkspace;
         _wasAuthenticatedAdmin = _authentication.HasActiveSession;
         Authentication = new AuthenticationViewModel(authentication);
@@ -88,6 +91,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(PrintsNavTag));
                 OnPropertyChanged(nameof(TemplatesNavTag));
                 OnPropertyChanged(nameof(ReportsNavTag));
+                OnPropertyChanged(nameof(DashboardNavTag));
             }
         }
     }
@@ -108,6 +112,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     public bool HasReportsModule => _reportsWorkspace is not null;
     public string ReportsNavTag => SelectedModule == AdminModule.Reports ? "Active" : "";
+
+    public bool HasDashboardModule => _dashboardWorkspace is not null;
+    public string DashboardNavTag => SelectedModule == AdminModule.Dashboard ? "Active" : "";
 
     public IAdminWorkspace ActiveWorkspace
     {
@@ -194,7 +201,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         if ((module == AdminModule.Orders && _ordersWorkspace is null)
             || (module == AdminModule.Prints && _printsWorkspace is null)
             || (module == AdminModule.Templates && _templatesWorkspace is null)
-            || (module == AdminModule.Reports && _reportsWorkspace is null))
+            || (module == AdminModule.Reports && _reportsWorkspace is null)
+            || (module == AdminModule.Dashboard && _dashboardWorkspace is null))
         {
             return;
         }
@@ -205,6 +213,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             AdminModule.Prints when _printsWorkspace is not null => _printsWorkspace,
             AdminModule.Templates when _templatesWorkspace is not null => _templatesWorkspace,
             AdminModule.Reports when _reportsWorkspace is not null => _reportsWorkspace,
+            AdminModule.Dashboard when _dashboardWorkspace is not null => _dashboardWorkspace,
             AdminModule.Catalog => _catalogWorkspace,
             _ => _catalogWorkspace
         };
@@ -292,6 +301,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             _printsWorkspace?.OnSessionEnded();
             _templatesWorkspace?.OnSessionEnded();
             _reportsWorkspace?.OnSessionEnded();
+            _dashboardWorkspace?.OnSessionEnded();
             if (_authentication.LastEndReason == SessionEndReason.IdleTimeout)
             {
                 Authentication.ShowNotice(
@@ -376,6 +386,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         if (_reportsWorkspace is IDisposable disposableReportsWorkspace)
         {
             disposableReportsWorkspace.Dispose();
+        }
+        if (_dashboardWorkspace is IDisposable disposableDashboardWorkspace)
+        {
+            disposableDashboardWorkspace.Dispose();
         }
     }
 }

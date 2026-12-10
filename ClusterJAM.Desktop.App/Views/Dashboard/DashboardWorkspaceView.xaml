@@ -1,0 +1,151 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Dashboard.DashboardWorkspaceView" Language="es-MX"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ClusterJAM.Desktop.App.Views.Dashboard">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="DailyCell" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Padding" Value="4,8" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ScrollViewer x:Name="DashboardScroll" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <TextBlock Text="Resumen de administración" FontSize="19" FontWeight="SemiBold" />
+            <TextBlock Text="Intervalo inclusivo en Ciudad de México · MXN · Máximo 366 días."
+                       Margin="0,4,0,12" />
+            <WrapPanel>
+                <StackPanel Margin="0,0,12,8">
+                    <Label Content="_Desde" Target="{Binding ElementName=FromPicker}" />
+                    <DatePicker x:Name="FromPicker" SelectedDate="{Binding FromDate}" Width="145"
+                                IsTabStop="True" KeyboardNavigation.TabNavigation="Once"
+                                AutomationProperties.Name="Fecha inicial del resumen" />
+                </StackPanel>
+                <StackPanel Margin="0,0,12,8">
+                    <Label Content="_Hasta" Target="{Binding ElementName=ToPicker}" />
+                    <DatePicker x:Name="ToPicker" SelectedDate="{Binding ToDate}" Width="145"
+                                IsTabStop="True" KeyboardNavigation.TabNavigation="Once"
+                                AutomationProperties.Name="Fecha final del resumen" />
+                </StackPanel>
+                <Button Content="Consultar / recargar" Command="{Binding QueryCommand}"
+                        VerticalAlignment="Bottom" Margin="0,0,0,8" />
+            </WrapPanel>
+            <TextBlock Text="{Binding ValidationMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                       Visibility="{Binding ValidationMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
+                       AutomationProperties.LiveSetting="Polite" Margin="0,0,0,12" />
+            <TextBlock Text="Los eventos recibidos pueden tener retraso. Cada panel tiene su propia actualización; las cifras no son una instantánea común."
+                       Margin="0,0,0,14" />
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Cobros y reembolsos por día · MXN" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="Por fecha de confirmación de cada movimiento. Incluye cobros reales aunque el pedido esté cancelado."
+                               Margin="0,6,0,10" />
+                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                                 Visibility="{Binding Financial.IsLoading, Converter={StaticResource VisibleWhenTrue}}" />
+                    <TextBlock Text="{Binding Financial.ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                               Visibility="{Binding Financial.ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel Visibility="{Binding Financial.HasValue, Converter={StaticResource VisibleWhenTrue}}">
+                        <TextBlock Text="{Binding FinancialStamp}" Margin="0,4,0,12" />
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,22,12">
+                                <TextBlock Text="Cobros confirmados" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Payments}" FontSize="18" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,22,12">
+                                <TextBlock Text="Reembolsos completados" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Refunds}" FontSize="18" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="Flujo neto" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Net}" FontSize="18" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding FinancialEmpty}" Margin="0,0,0,8"
+                                   Visibility="{Binding FinancialEmpty, Converter={StaticResource VisibleWhenNotEmpty}}" />
+                        <WrapPanel Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
+                                <Path Data="M 0,6 L 28,6" Stroke="{StaticResource BrandAccentBrush}"
+                                      StrokeThickness="3" Width="30" Margin="0,0,6,0" />
+                                <TextBlock Text="Cobros" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M 0,6 L 28,6" Stroke="{StaticResource ErrorTextBrush}"
+                                      StrokeThickness="3" StrokeDashArray="2,2" Width="30" Margin="0,0,6,0" />
+                                <TextBlock Text="Reembolsos" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Scale}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <local:DailyPaymentsChart x:Name="DailyChart" Points="{Binding DailyChart.Points}" Height="200"
+                            AutomationProperties.Name="Gráfica de cobros y reembolsos diarios. Valores exactos en la tabla." />
+                        <Expander Header="Ver valores exactos por día" Margin="0,12,0,0"
+                                  HorizontalContentAlignment="Stretch">
+                            <DataGrid ItemsSource="{Binding DailyRows}" Style="{StaticResource AdminDataGrid}"
+                                      RowHeight="NaN" MaxHeight="220" CanUserSortColumns="False"
+                                      AutomationProperties.Name="Valores exactos de la gráfica diaria">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Fecha" Binding="{Binding Date}" Width="100"
+                                                        ElementStyle="{StaticResource DailyCell}" />
+                                    <DataGridTextColumn Header="Cobros" Binding="{Binding Payments}" Width="*"
+                                                        ElementStyle="{StaticResource DailyCell}" />
+                                    <DataGridTextColumn Header="Reembolsos" Binding="{Binding Refunds}" Width="*"
+                                                        ElementStyle="{StaticResource DailyCell}" />
+                                    <DataGridTextColumn Header="Flujo neto" Binding="{Binding Net}" Width="*"
+                                                        ElementStyle="{StaticResource DailyCell}" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Expander>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Pedidos por estado" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="Pedidos creados en el intervalo, según el último estado recibido. Incluye pedidos sin pago y cancelados."
+                               Margin="0,6,0,10" />
+                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                                 Visibility="{Binding Orders.IsLoading, Converter={StaticResource VisibleWhenTrue}}" />
+                    <TextBlock Text="{Binding Orders.ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                               Visibility="{Binding Orders.ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel Visibility="{Binding Orders.HasValue, Converter={StaticResource VisibleWhenTrue}}">
+                        <TextBlock Text="{Binding OrdersStamp}" Margin="0,4,0,12" />
+                        <TextBlock Text="Total de pedidos recibidos" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalOrders}" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12" />
+                        <TextBlock Text="{Binding OrdersEmpty}" Margin="0,0,0,8"
+                                   Visibility="{Binding OrdersEmpty, Converter={StaticResource VisibleWhenNotEmpty}}" />
+                        <TextBlock Text="Barras en escala lineal respecto al estado con más pedidos." FontSize="12" />
+                        <ItemsControl x:Name="StatusChart" ItemsSource="{Binding StatusRows}" Margin="0,12,0,0"
+                                      AutomationProperties.Name="Gráfica y conteos exactos de pedidos por estado">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,14">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Status, Converter={StaticResource OrderStatusToText}}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Count}" FontWeight="SemiBold"
+                                                       Margin="12,0,0,0" />
+                                        </Grid>
+                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Proportion}" Height="14"
+                                                     Margin="0,4,0,0" Foreground="{StaticResource BrandAccentBrush}"
+                                                     Background="{StaticResource BrandAccentSoftBrush}"
+                                                     AutomationProperties.Name="{Binding Status, Converter={StaticResource OrderStatusToText}}"
+                                                     AutomationProperties.HelpText="{Binding Count}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
