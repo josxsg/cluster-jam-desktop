@@ -25,6 +25,12 @@ public sealed class CatalogContractTests
 
     [Theory]
     [InlineData("references", "get", "/api/v1/catalog/references", 200)]
+    [InlineData("getColor", "get", "/api/v1/admin/colors/{colorId}", 200)]
+    [InlineData("createColor", "post", "/api/v1/admin/colors", 201)]
+    [InlineData("editColor", "patch", "/api/v1/admin/colors/{colorId}", 200)]
+    [InlineData("getType", "get", "/api/v1/admin/types/{typeId}", 200)]
+    [InlineData("createType", "post", "/api/v1/admin/types", 201)]
+    [InlineData("editType", "patch", "/api/v1/admin/types/{typeId}", 200)]
     [InlineData("listProducts", "get", "/api/v1/admin/products", 200)]
     [InlineData("createProduct", "post", "/api/v1/admin/products", 201)]
     [InlineData("getProduct", "get", "/api/v1/admin/products/{productId}", 200)]
@@ -174,6 +180,36 @@ public sealed class CatalogContractTests
                 Assert.Single(products.Items);
                 Assert.Equal(CursorId, products.NextCursor);
                 break;
+            case "getColor":
+                var color = await client.GetColorAsync(1);
+                Assert.Equal(new CatalogColorRef(1, "Azul", "#2563EB"), color.Value);
+                Assert.Equal("\"reference-1\"", color.ETag);
+                break;
+            case "createColor":
+                var newColor = await client.CreateColorAsync(new ColorInput("Azul", "#2563EB"));
+                Assert.Equal(new CatalogColorRef(1, "Azul", "#2563EB"), newColor.Value);
+                Assert.Equal("\"reference-1\"", newColor.ETag);
+                break;
+            case "editColor":
+                var editedColor = await client.EditColorAsync(1, "\"reference-1\"", new ColorInput("Azul", "#2563EB"));
+                Assert.Equal(new CatalogColorRef(1, "Azul", "#2563EB"), editedColor.Value);
+                Assert.Equal("\"reference-1\"", editedColor.ETag);
+                break;
+            case "getType":
+                var type = await client.GetTypeAsync(1);
+                Assert.Equal(new CatalogTypeRef(1, "Playera"), type.Value);
+                Assert.Equal("\"reference-1\"", type.ETag);
+                break;
+            case "createType":
+                var newType = await client.CreateTypeAsync(new GarmentTypeInput("Playera"));
+                Assert.Equal(new CatalogTypeRef(1, "Playera"), newType.Value);
+                Assert.Equal("\"reference-1\"", newType.ETag);
+                break;
+            case "editType":
+                var editedType = await client.EditTypeAsync(1, "\"reference-1\"", new GarmentTypeInput("Playera"));
+                Assert.Equal(new CatalogTypeRef(1, "Playera"), editedType.Value);
+                Assert.Equal("\"reference-1\"", editedType.ETag);
+                break;
             case "createProduct":
                 var createdProduct = await client.CreateProductAsync(new CreateProductInput(1, "Playera", "Algodón"));
                 Assert.Equal("\"p-etag-1\"", createdProduct.ETag);
@@ -264,6 +300,9 @@ public sealed class CatalogContractTests
 
         switch (scenario)
         {
+            case "editColor" or "editType":
+                Assert.Equal("\"reference-1\"", ifMatch!.Single());
+                break;
             case "editProduct":
                 Assert.Equal("\"p-etag-1\"", ifMatch!.Single());
                 break;
@@ -309,6 +348,15 @@ public sealed class CatalogContractTests
             {
                 Assert.Contains(required, properties);
             }
+            if (scenario is "createColor" or "editColor")
+            {
+                Assert.Equal("Azul", body.RootElement.GetProperty("name").GetString());
+                Assert.Equal("#2563EB", body.RootElement.GetProperty("hex").GetString());
+            }
+            if (scenario is "createType" or "editType")
+            {
+                Assert.Equal("Playera", body.RootElement.GetProperty("name").GetString());
+            }
             if (schema.TryGetProperty("additionalProperties", out var additional)
                 && additional.ValueKind == JsonValueKind.False)
             {
@@ -337,6 +385,8 @@ public sealed class CatalogContractTests
         var response = new HttpResponseMessage((HttpStatusCode)status);
         var json = scenario switch
         {
+            "getColor" or "createColor" or "editColor" => """{"id":1,"name":"Azul","hex":"#2563EB"}""",
+            "getType" or "createType" or "editType" => """{"id":1,"name":"Playera"}""",
             "references" => """
                 {
                     "types":[{"id":1,"name":"Playera"}],
@@ -399,6 +449,9 @@ public sealed class CatalogContractTests
         response.Content = new StringContent(json, Encoding.UTF8, "application/json");
         switch (scenario)
         {
+            case "getColor" or "createColor" or "editColor" or "getType" or "createType" or "editType":
+                response.Headers.ETag = new EntityTagHeaderValue("\"reference-1\"");
+                break;
             case "createProduct" or "getProduct":
                 response.Headers.ETag = new EntityTagHeaderValue("\"p-etag-1\"");
                 break;
@@ -434,6 +487,7 @@ public sealed class CatalogContractTests
         .Replace("{variantId}", VariantId.ToString("D"), StringComparison.Ordinal)
         .Replace("{movementId}", MovementId.ToString("D"), StringComparison.Ordinal)
         .Replace("{colorId}", "1", StringComparison.Ordinal)
+        .Replace("{typeId}", "1", StringComparison.Ordinal)
         .Replace("{side}", "FRONT", StringComparison.Ordinal);
 
     private static JsonDocument LoadSpec() =>

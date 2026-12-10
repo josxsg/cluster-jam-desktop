@@ -176,6 +176,10 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
         try
         {
             var latest = await _catalog.GetTypeAsync(id, _lifetime.Token);
+            if (_disposed)
+            {
+                return;
+            }
             ApplyLoadedType(latest.Value, latest.ETag);
             IsStaleConflict = false;
             TypeSaved?.Invoke(this, latest);
@@ -186,7 +190,10 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
         }
         catch (ApiException api)
         {
-            ErrorMessage = CatalogErrorMessages.For(api, CatalogOperation.EditType);
+            if (!_disposed)
+            {
+                ErrorMessage = CatalogErrorMessages.For(api, CatalogOperation.EditType);
+            }
         }
         finally
         {
@@ -218,12 +225,20 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
             if (_typeId is { } id)
             {
                 saved = await _catalog.EditTypeAsync(id, ETag, normalizedName, _lifetime.Token);
+                if (_disposed)
+                {
+                    return;
+                }
                 ApplyLoadedType(saved.Value, saved.ETag);
                 SuccessMessage = "Tipo de prenda actualizado correctamente.";
             }
             else
             {
                 saved = await _catalog.CreateTypeAsync(normalizedName, _lifetime.Token);
+                if (_disposed)
+                {
+                    return;
+                }
                 ApplyLoadedType(saved.Value, saved.ETag);
                 SuccessMessage = "Tipo de prenda creado correctamente.";
             }
@@ -240,7 +255,10 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
         }
         catch (ApiException api)
         {
-            HandleApiError(api);
+            if (!_disposed)
+            {
+                HandleApiError(api);
+            }
         }
         finally
         {
@@ -298,7 +316,7 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
 
     private void HandleUnexpectedError(Exception error)
     {
-        if (error is OperationCanceledException && _lifetime.IsCancellationRequested)
+        if (_disposed || error is OperationCanceledException && _lifetime.IsCancellationRequested)
         {
             return;
         }

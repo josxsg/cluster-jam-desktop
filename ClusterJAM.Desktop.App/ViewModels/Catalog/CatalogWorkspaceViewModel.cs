@@ -12,6 +12,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
     private ProductDetailViewModel? _activeDetail;
     private ProductEditorViewModel? _activeCreator;
     private CatalogReferencesViewModel? _activeReferences;
+    private CancellationTokenSource? _navigation;
     private bool _disposed;
 
     public CatalogWorkspaceViewModel(CatalogService catalog, IPhotoInteractionService? photoInteractions = null)
@@ -42,7 +43,11 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
 
     public async Task OpenCreateProductAsync()
     {
-        var references = await _catalog.GetReferencesAsync();
+        var references = await ReadNavigationReferencesAsync();
+        if (references is null)
+        {
+            return;
+        }
         Products.ApplyUpdatedReferences(references);
         DisposeSecondaryViews();
         var creator = new ProductEditorViewModel(_catalog, references);
@@ -55,7 +60,11 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
     public async Task OpenProductDetailAsync(CatalogProduct product, string? initialETag = null,
         string? initialSuccessMessage = null)
     {
-        var references = await _catalog.GetReferencesAsync();
+        var references = await ReadNavigationReferencesAsync();
+        if (references is null)
+        {
+            return;
+        }
         Products.ApplyUpdatedReferences(references);
         DisposeSecondaryViews();
         var detail = new ProductDetailViewModel(_catalog, references, product, initialETag, _photoInteractions);
@@ -72,6 +81,11 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
 
     public async Task OpenReferencesAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _navigation?.Cancel();
         DisposeSecondaryViews();
         var referencesViewModel = new CatalogReferencesViewModel(_catalog, Products.References);
         referencesViewModel.BackRequested += OnBackToListRequested;
@@ -83,6 +97,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
 
     public void ReturnToList()
     {
+        _navigation?.Cancel();
         DisposeSecondaryViews();
         ActiveView = Products;
     }
@@ -92,6 +107,34 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
         ReturnToList();
         Products.Reset();
         _catalog.InvalidateReferencesCache();
+    }
+
+    private async Task<CatalogReferences?> ReadNavigationReferencesAsync()
+    {
+        if (_disposed)
+        {
+            return null;
+        }
+        _navigation?.Cancel();
+        using var request = new CancellationTokenSource();
+        _navigation = request;
+        try
+        {
+            var references = await _catalog.GetReferencesAsync(cancellationToken: request.Token);
+            return request.IsCancellationRequested ? null : references;
+        }
+        catch (Exception) when (request.IsCancellationRequested)
+        {
+            // A newer view, logout or disposal owns navigation; late values/errors are obsolete.
+            return null;
+        }
+        finally
+        {
+            if (ReferenceEquals(_navigation, request))
+            {
+                _navigation = null;
+            }
+        }
     }
 
     private async void OnProductDetailRequested(object? sender, CatalogProduct product) =>
@@ -149,6 +192,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
             return;
         }
         _disposed = true;
+        _navigation?.Cancel();
         DisposeSecondaryViews();
         Products.ProductDetailRequested -= OnProductDetailRequested;
         Products.CreateProductRequested -= OnCreateProductRequested;

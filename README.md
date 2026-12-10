@@ -120,6 +120,18 @@ See [the implementation-derived contract reference](quality/reports-contract-ref
 for reviewed sources/commit, response semantics, test limits and integrated QA.
 Local tests do not require a running Reports service or a real administrator token.
 
+### Administration acceptance
+
+The [acceptance checklist](quality/admin-acceptance.md) separates simulated client
+evidence from the remaining real-service and current-installer checks. All 54
+operations in the client inventory have automated HTTP evidence; this is not a
+claim of 100% line coverage, full UI-path coverage or completed integrated QA.
+
+Colors/types use current strong ETags for edits, preserve conflicting drafts until
+explicit reload and do not replay writes after 401. Their editors stack below the
+table in narrow workspaces. Reference refresh, cache invalidation and secondary
+product navigation cannot block logout or restore obsolete views/results afterward.
+
 ### Template history and activation
 
 Open **Plantillas y zonas**, select a product and garment size from Catalog, then

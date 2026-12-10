@@ -8,6 +8,8 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
+    <ScrollViewer x:Name="ReferencesScroll" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -17,19 +19,17 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="← Volver al listado" Command="{Binding BackCommand}"
-                        Margin="0,0,16,0" Padding="14,9" VerticalAlignment="Center" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Colores y tipos de prenda" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource TextSecondaryBrush}"
-                               FontSize="12" Margin="0,4,0,0" />
-                </StackPanel>
+        <WrapPanel Grid.Row="0" Margin="0,0,0,16">
+            <Button Content="← Volver al listado" Command="{Binding BackCommand}"
+                    Margin="0,0,16,8" Padding="14,9" VerticalAlignment="Center" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,8">
+                <TextBlock Text="Colores y tipos de prenda" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource TextSecondaryBrush}"
+                           FontSize="12" Margin="0,4,0,0" />
             </StackPanel>
-            <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding ReloadCommand}"
-                    Margin="0" Padding="14,9" VerticalAlignment="Center" />
-        </DockPanel>
+            <Button Content="Recargar" Command="{Binding ReloadCommand}"
+                    Margin="0,0,0,8" Padding="14,9" VerticalAlignment="Center" />
+        </WrapPanel>
 
         <!-- Error banner -->
         <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
@@ -60,27 +60,32 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
-                        <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,12">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,8">
                             <TextBlock Text="Colores del catálogo" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding ColorsSummary}" Foreground="{StaticResource TextSecondaryBrush}"
                                        FontSize="12" Margin="0,2,0,0" />
                         </StackPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                             <Button Content="Editar seleccionado" Command="{Binding EditColorCommand}"
                                     Margin="0,0,8,0" Padding="12,8" />
                             <Button Content="Nuevo color" Command="{Binding NewColorCommand}"
                                     Style="{StaticResource PrimaryButton}" Margin="0" Padding="12,8" />
                         </StackPanel>
-                    </DockPanel>
+                    </WrapPanel>
 
-                    <Grid Grid.Row="1">
+                    <Grid Grid.Row="1" SizeChanged="OnEditorLayoutSizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <DataGrid Grid.Column="0" Style="{StaticResource AdminDataGrid}"
+                                  MinHeight="130" MaxHeight="260" VerticalAlignment="Top"
                                   ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedColor}"
                                   MouseDoubleClick="OnColorDoubleClick"
@@ -228,27 +233,32 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
-                        <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,12">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,8">
                             <TextBlock Text="Tipos de prenda" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding TypesSummary}" Foreground="{StaticResource TextSecondaryBrush}"
                                        FontSize="12" Margin="0,2,0,0" />
                         </StackPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                             <Button Content="Editar seleccionado" Command="{Binding EditTypeCommand}"
                                     Margin="0,0,8,0" Padding="12,8" />
                             <Button Content="Nuevo tipo" Command="{Binding NewTypeCommand}"
                                     Style="{StaticResource PrimaryButton}" Margin="0" Padding="12,8" />
                         </StackPanel>
-                    </DockPanel>
+                    </WrapPanel>
 
-                    <Grid Grid.Row="1">
+                    <Grid Grid.Row="1" SizeChanged="OnEditorLayoutSizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <DataGrid Grid.Column="0" Style="{StaticResource AdminDataGrid}"
+                                  MinHeight="130" MaxHeight="260" VerticalAlignment="Top"
                                   ItemsSource="{Binding Types}"
                                   SelectedItem="{Binding SelectedType}"
                                   MouseDoubleClick="OnTypeDoubleClick"
@@ -335,4 +345,5 @@
             </TabItem>
         </TabControl>
     </Grid>
+    </ScrollViewer>
 </UserControl>

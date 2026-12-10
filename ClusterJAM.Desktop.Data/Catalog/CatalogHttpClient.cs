@@ -62,6 +62,7 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
             RelativeUri = "api/v1/admin/colors",
             RouteTemplate = "/api/v1/admin/colors",
             ExpectedStatuses = CreatedOnly,
+            AllowUnauthorizedRetry = false,
             ContentFactory = ApiRequest.JsonBody(body)
         }, cancellationToken).ConfigureAwait(false);
 
@@ -82,6 +83,7 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
             RouteTemplate = "/api/v1/admin/colors/{colorId}",
             ExpectedStatuses = OkOnly,
             IfMatch = ifMatch,
+            AllowUnauthorizedRetry = false,
             ContentFactory = ApiRequest.JsonBody(body)
         }, cancellationToken).ConfigureAwait(false);
 
@@ -114,6 +116,7 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
             RelativeUri = "api/v1/admin/types",
             RouteTemplate = "/api/v1/admin/types",
             ExpectedStatuses = CreatedOnly,
+            AllowUnauthorizedRetry = false,
             ContentFactory = ApiRequest.JsonBody(body)
         }, cancellationToken).ConfigureAwait(false);
 
@@ -134,6 +137,7 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
             RouteTemplate = "/api/v1/admin/types/{typeId}",
             ExpectedStatuses = OkOnly,
             IfMatch = ifMatch,
+            AllowUnauthorizedRetry = false,
             ContentFactory = ApiRequest.JsonBody(body)
         }, cancellationToken).ConfigureAwait(false);
 
@@ -513,7 +517,7 @@ public sealed class CatalogHttpClient(AuthenticatedApiExecutor api) : ICatalogCl
 
     private static string RequireETag<T>(ApiResponse<T> response)
     {
-        if (string.IsNullOrWhiteSpace(response.ETag))
+        if (!EntityTagHeaderValue.TryParse(response.ETag, out var etag) || etag.IsWeak)
         {
             throw new ApiException("INVALID_RESPONSE", (int)response.StatusCode);
         }
