@@ -7,6 +7,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Http;
 using Xunit;
@@ -20,6 +21,9 @@ public sealed class TlsTrustTests
     [InlineData("wrong-root", false)]
     [InlineData("wrong-hostname", false)]
     [InlineData("expired", false)]
+    [InlineData("ip-address", true)]
+    [InlineData("wrong-ip", false)]
+    [InlineData("system-trust", false)]
     public async Task ExplicitLocalCaPreservesTlsValidation(string scenario, bool expectedSuccess)
     {
         using var rootKey = RSA.Create(2048);
@@ -33,7 +37,15 @@ public sealed class TlsTrustTests
         var leafRequest = new CertificateRequest("CN=localhost", leafKey,
             HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         var names = new SubjectAlternativeNameBuilder();
-        names.AddDnsName(scenario == "wrong-hostname" ? "wrong-host.invalid" : "localhost");
+        var useIpAddress = scenario is "ip-address" or "wrong-ip";
+        if (useIpAddress)
+        {
+            names.AddIpAddress(IPAddress.Parse(scenario == "wrong-ip" ? "127.0.0.2" : "127.0.0.1"));
+        }
+        else
+        {
+            names.AddDnsName(scenario == "wrong-hostname" ? "wrong-host.invalid" : "localhost");
+        }
         leafRequest.CertificateExtensions.Add(names.Build());
         leafRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
         leafRequest.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
@@ -63,9 +75,9 @@ public sealed class TlsTrustTests
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
             using var http = ApiHttpClientFactory.Create(new ApiSettings
             {
-                BaseUrl = $"https://localhost:{port}/",
+                BaseUrl = $"https://{(useIpAddress ? "127.0.0.1" : "localhost")}:{port}/",
                 TimeoutSeconds = 5,
-                TrustedRootCertificatePath = caPath
+                TrustedRootCertificatePath = scenario == "system-trust" ? null : caPath
             });
             if (expectedSuccess)
             {
@@ -87,12 +99,71 @@ public sealed class TlsTrustTests
     }
 
     [Fact]
+    public void PackagedGatewayWorksWithoutAnExternalCertificateFile()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        var settings = JsonSerializer.Deserialize<ApiSettings>(File.ReadAllText(path), JsonSerializerOptions.Web)!;
+
+        Assert.Equal(new ApiSettings().GetBaseUri(), settings.GetBaseUri());
+        Assert.Equal(new Uri("https://10.130.171.203/"), settings.GetBaseUri());
+        Assert.Null(settings.TrustedRootCertificatePath);
+        using var http = ApiHttpClientFactory.Create(settings);
+        Assert.Equal(settings.GetBaseUri(), http.BaseAddress);
+
+        using var resource = typeof(ApiHttpClientFactory).Assembly.GetManifestResourceStream(
+            "ClusterJAM.Desktop.Data.GatewayRootCertificate");
+        Assert.NotNull(resource);
+        using var reader = new StreamReader(resource!);
+        using var root = X509Certificate2.CreateFromPem(reader.ReadToEnd());
+        Assert.False(root.HasPrivateKey);
+        Assert.Equal("D8F348784346D634EBD123600DCFC9EC933E966B", root.Thumbprint);
+    }
+
+    [Fact]
     public void DevelopmentTrustCannotBeEnabledForRemoteServers() =>
         Assert.Throws<InvalidDataException>(() => ApiHttpClientFactory.Create(new ApiSettings
         {
             BaseUrl = "https://example.com/",
             TrustedRootCertificatePath = "some-ca.crt"
         }));
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("invalid-pem")]
+    [InlineData("not-a-ca")]
+    [InlineData("expired-ca")]
+    public void InvalidExplicitAuthorityIsRejectedBeforeRequests(string scenario)
+    {
+        var directory = Directory.CreateTempSubdirectory("clusterjam-invalid-ca-");
+        var path = Path.Combine(directory.FullName, "authority.crt");
+        try
+        {
+            if (scenario == "invalid-pem")
+            {
+                File.WriteAllText(path, "This is not a PEM certificate.");
+            }
+            else if (scenario != "missing")
+            {
+                using var key = ECDsa.Create();
+                var request = new CertificateRequest("CN=Invalid Test Authority", key, HashAlgorithmName.SHA256);
+                request.CertificateExtensions.Add(new X509BasicConstraintsExtension(
+                    scenario != "not-a-ca", false, 0, true));
+                using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-2),
+                    scenario == "expired-ca" ? DateTimeOffset.UtcNow.AddDays(-1) : DateTimeOffset.UtcNow.AddDays(1));
+                File.WriteAllText(path, certificate.ExportCertificatePem());
+            }
+            Assert.Throws<InvalidDataException>(() => ApiHttpClientFactory.Create(new ApiSettings
+            {
+                BaseUrl = "https://localhost/",
+                TrustedRootCertificatePath = path
+            }));
+        }
+        finally
+        {
+            File.Delete(path);
+            directory.Delete();
+        }
+    }
 
     private static async Task ServeAsync(TcpListener listener, X509Certificate2 certificate, CancellationToken token)
     {

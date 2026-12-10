@@ -6,7 +6,9 @@ namespace ClusterJAM.Desktop.Data.Configuration;
 
 public sealed class ApiSettings
 {
-    public string BaseUrl { get; set; } = "https://localhost:8443/";
+    public const string DefaultBaseUrl = "https://10.130.171.203/";
+
+    public string BaseUrl { get; set; } = DefaultBaseUrl;
     public int TimeoutSeconds { get; set; } = 20;
     public bool AllowInsecureLoopbackHttp
     {

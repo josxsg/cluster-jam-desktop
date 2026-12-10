@@ -18,7 +18,9 @@ dotnet run --project ClusterJAM.Desktop.App
 
 ## Configuration
 
-`ClusterJAM.Desktop.App/appsettings.json` defaults to `https://localhost:8443/`.
+`ClusterJAM.Desktop.App/appsettings.json` defaults to the VM A Nginx gateway at
+`https://10.130.171.203/` (HTTPS port 443). Installed clients need a LAN/VPN route
+to this private address. The API URL is the gateway root, not a microservice port.
 Set `CLUSTERJAM_API_BASE_URL` to override the gateway address. Use its HTTPS
 root URL without `/api/v1`, credentials or query parameters.
 
@@ -33,11 +35,22 @@ For local development, create an untracked `appsettings.local.json` alongside
 }
 ```
 
-The optional development CA applies only to HTTPS loopback connections within
-this client. Hostname, signature and certificate validity checks remain active.
-Its revocation mode is `NoCheck` because the development CA has no revocation
-service. Other connections use Windows certificate trust. Local settings and
-certificates are excluded from Git; local settings are excluded from publishing.
+The public `ClusterJAM-Local-CA` certificate is embedded in Data for the exact
+default gateway origin only. Its SHA-1 certificate identifier is
+`D8F348784346D634EBD123600DCFC9EC933E966B`; it expires on 2027-12-10. It contains
+no private key and is not installed into Windows certificate stores. TLS still
+verifies the server's IP/name, chain, signature and validity. A server certificate
+for this URL must include `10.130.171.203` as an IP subject alternative name.
+
+An explicit `trustedRootCertificatePath` overrides the bundled CA for local
+development or private IPv4 networks. Other gateway overrides and the independent
+signed-media client use Windows trust. The private CA policy uses `NoCheck` for
+revocation because this deployment has no configured revocation service; expiry
+and name checks remain active. CA rotation requires a reviewed client update.
+Only this reviewed public CA is tracked and embedded. Other certificates, private
+keys, credentials and local settings remain excluded from Git and publishing.
+An existing local settings file or environment variable takes precedence over
+the shipped URL; retain or adjust those overrides deliberately when developing.
 
 ## Scope and structure
 
@@ -327,9 +340,10 @@ result as an Actions artifact for 14 days. The baseline installer is only an
 upgrade fixture and is not distributed. The manifest records version, commit,
 dirty-tree status, runtime mode, architecture, unsigned status and payload hashes.
 Only allowlisted DLL/EXE files and the three expected JSON files can enter the
-payload. The public configuration remains neutral localhost; users configure the
-HTTPS gateway with `CLUSTERJAM_API_BASE_URL` after installation. Local/QA settings,
-certificates, credentials, logs and test tools are not packaged.
+payload. The public configuration targets VM A Nginx; its reviewed public CA is
+embedded in the Data assembly. Users can override the HTTPS gateway with
+`CLUSTERJAM_API_BASE_URL`. Local/QA settings, certificate files, private keys,
+credentials, logs and test tools are not packaged.
 
 ## Manual release activation
 

@@ -7,6 +7,8 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="Configuration\Certificates\cluster-jam-gateway-ca.crt"
+                          LogicalName="ClusterJAM.Desktop.Data.GatewayRootCertificate" />
         <ProjectReference Include="..\ClusterJAM.Desktop.Business\ClusterJAM.Desktop.Business.csproj" />
     </ItemGroup>
 

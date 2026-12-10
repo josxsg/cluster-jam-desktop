@@ -45,7 +45,8 @@ try {
     $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $installDirectory 'ClusterJAM.Desktop.App.exe'))
     $start.UseShellExecute = $false
     $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
-    $start.Environment['CLUSTERJAM_API_BASE_URL'] = 'https://localhost:8443/'
+    # Use the packaged gateway configuration without contacting it during startup.
+    $null = $start.Environment.Remove('CLUSTERJAM_API_BASE_URL')
     $start.Environment['DOTNET_ROOT'] = Join-Path $root 'no-global-runtime'
     $start.Environment['DOTNET_MULTILEVEL_LOOKUP'] = '0'
     $app = [Diagnostics.Process]::Start($start)
