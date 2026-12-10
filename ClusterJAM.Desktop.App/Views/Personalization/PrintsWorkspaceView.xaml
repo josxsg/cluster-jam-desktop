@@ -1,0 +1,320 @@
+<UserControl x:Class="ClusterJAM.Desktop.App.Views.Personalization.PrintsWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClusterJAM.Desktop.App;component/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <!-- Encabezado y acciones principales -->
+            <DockPanel LastChildFill="False" Margin="0,0,0,14">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Catálogo de estampados" FontSize="19" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Administra estampados, precios de recargo MXN, miniaturas e historial inmutable de versiones."
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,10,0"
+                            AutomationProperties.Name="Recargar estampados" />
+                    <Button Content="Nuevo estampado" Style="{StaticResource PrimaryButton}"
+                            Command="{Binding OpenCreateCommand}" Margin="0"
+                            AutomationProperties.Name="Abrir formulario de nuevo estampado" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Indicador de progreso y avisos -->
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,12"
+                         Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}"
+                         AutomationProperties.Name="Cargando estampados" />
+
+            <Border Background="{StaticResource ErrorSurfaceBrush}" BorderBrush="{StaticResource ErrorBorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,12"
+                    Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                           FontSize="13" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <Border Background="{StaticResource BrandAccentSoftBrush}" BorderBrush="{StaticResource BrandMintBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,12"
+                    Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
+                           FontSize="13" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <Border Background="#FFFBEB" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="4"
+                    Padding="14,10" Margin="0,0,0,12"
+                    Visibility="{Binding ShowStaleBanner, Converter={StaticResource VisibleWhenTrue}}">
+                <DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#92400E" FontSize="13"
+                               Text="El estampado cambió en el servidor. Recarga el detalle para obtener la versión vigente." />
+                    <Button DockPanel.Dock="Right" Content="Recargar detalle" Margin="12,0,0,0"
+                            Command="{Binding ReloadDetailCommand}" />
+                </DockPanel>
+            </Border>
+
+            <!-- Formulario colapsable de nuevo estampado -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16"
+                    Visibility="{Binding IsCreatePanelOpen, Converter={StaticResource VisibleWhenTrue}}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False" Margin="0,0,0,12">
+                        <TextBlock DockPanel.Dock="Left" Text="Registrar nuevo estampado" FontSize="16"
+                                   FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Button DockPanel.Dock="Right" Content="Cancelar" Command="{Binding CancelCreateCommand}"
+                                Margin="0" Padding="12,6" />
+                    </DockPanel>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Nombre" FontWeight="SemiBold" FontSize="13" />
+                            <TextBox x:Name="CreateNameBox"
+                                     Text="{Binding CreateName, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                     MaxLength="120" Margin="0,6,0,2"
+                                     AutomationProperties.Name="Nombre del nuevo estampado" />
+                            <TextBlock Style="{StaticResource FieldErrorText}"
+                                       Text="{Binding ElementName=CreateNameBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                       Visibility="{Binding ElementName=CreateNameBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Recargo (MXN)" FontWeight="SemiBold" FontSize="13" />
+                            <TextBox x:Name="CreateSurchargeBox"
+                                     Text="{Binding CreateSurchargeText, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                     Margin="0,6,0,2"
+                                     AutomationProperties.Name="Recargo MXN del nuevo estampado" />
+                            <TextBlock Style="{StaticResource FieldErrorText}"
+                                       Text="{Binding ElementName=CreateSurchargeBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                       Visibility="{Binding ElementName=CreateSurchargeBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Descripción (opcional)" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,0" />
+                    <TextBox x:Name="CreateDescriptionBox"
+                             Text="{Binding CreateDescription, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxLength="2000" Margin="0,6,0,2"
+                             AutomationProperties.Name="Descripción del nuevo estampado" />
+                    <TextBlock Style="{StaticResource FieldErrorText}"
+                               Text="{Binding ElementName=CreateDescriptionBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                               Visibility="{Binding ElementName=CreateDescriptionBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                    <TextBlock Text="Archivo original (PNG o JPEG, máx. 10 MB)" FontWeight="SemiBold" FontSize="13"
+                               Margin="0,8,0,6" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Button Content="Seleccionar imagen..." Command="{Binding PickCreateImageCommand}"
+                                Margin="0,0,12,0" AutomationProperties.Name="Seleccionar imagen para nuevo estampado" />
+                        <TextBox x:Name="CreateImageFileBox"
+                                 Text="{Binding CreateImageFileName, Mode=OneWay, ValidatesOnNotifyDataErrors=True}"
+                                 IsReadOnly="True" MinWidth="220" Margin="0"
+                                 AutomationProperties.Name="Archivo seleccionado para nuevo estampado" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource FieldErrorText}"
+                               Text="{Binding ElementName=CreateImageFileBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                               Visibility="{Binding ElementName=CreateImageFileBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                        <Button Content="Crear estampado" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding CreatePrintCommand}" Margin="0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Contenido principal: listado a la izquierda y detalle a la derecha -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*" MinWidth="300" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="1.35*" MinWidth="320" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Listado paginado por cursor -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <DockPanel LastChildFill="False" Margin="0,0,0,10">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding PageSummary}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Por página:" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextMutedBrush}" Margin="0,0,6,0" />
+                                <ComboBox ItemsSource="{Binding PageSizeOptions}"
+                                          SelectedItem="{Binding SelectedPageSize}"
+                                          Width="72" Margin="0"
+                                          AutomationProperties.Name="Estampados por página" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Background="{StaticResource SurfaceBackgroundBrush}" CornerRadius="4" Padding="16"
+                                Margin="0,8,0,12"
+                                Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel>
+                                <TextBlock Text="Todavía no hay estampados registrados" FontWeight="SemiBold"
+                                           FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Text="Usa «Nuevo estampado» para subir la primera imagen y definir su recargo."
+                                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <DataGrid ItemsSource="{Binding Prints}"
+                                  SelectedItem="{Binding SelectedPrint, Mode=TwoWay}"
+                                  Style="{StaticResource AdminDataGrid}"
+                                  MinHeight="260" MaxHeight="440"
+                                  AutomationProperties.Name="Tabla de estampados">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Estampado" Binding="{Binding Name}" Width="*" />
+                                <DataGridTextColumn Header="Versión" Binding="{Binding LatestVersionLabel}" Width="72" />
+                                <DataGridTextColumn Header="Recargo" Binding="{Binding SurchargeDisplay}" Width="118" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding StatusLabel}" Width="78" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <DockPanel LastChildFill="False" Margin="0,12,0,0">
+                            <Button DockPanel.Dock="Left" Content="Anterior" Command="{Binding PreviousPageCommand}"
+                                    Margin="0" />
+                            <Button DockPanel.Dock="Right" Content="Siguiente" Command="{Binding NextPageCommand}"
+                                    Margin="0" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Panel derecho: detalle, edición, miniatura e historial de versiones -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Selecciona un estampado del listado para ver sus versiones, miniatura y editar sus datos."
+                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"
+                                   Visibility="{Binding HasSelectedDetail, Converter={StaticResource VisibleWhenFalse}}" />
+
+                        <StackPanel Visibility="{Binding HasSelectedDetail, Converter={StaticResource VisibleWhenTrue}}">
+                            <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Left">
+                                    <TextBlock Text="{Binding SelectedDetailHeader}" FontSize="17"
+                                               FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding SelectedLatestVersionSummary}" FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding ReloadDetailCommand}"
+                                        Margin="0" Padding="10,6" />
+                            </DockPanel>
+
+                            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
+                                         Visibility="{Binding IsDetailBusy, Converter={StaticResource VisibleWhenTrue}}" />
+
+                            <!-- Miniatura de la versión seleccionada -->
+                            <Border Background="{StaticResource SurfaceBackgroundBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1"
+                                    CornerRadius="4" Padding="12" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                                        <TextBlock DockPanel.Dock="Left" Text="Vista previa (miniatura)"
+                                                   FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Content="Recargar miniatura"
+                                                Command="{Binding ReloadThumbnailCommand}" Margin="0" Padding="10,5"
+                                                FontSize="12" />
+                                    </DockPanel>
+                                    <Image Source="{Binding ThumbnailImage}" MaxHeight="160" Stretch="Uniform"
+                                           HorizontalAlignment="Center"
+                                           Visibility="{Binding HasThumbnailImage, Converter={StaticResource VisibleWhenTrue}}" />
+                                    <TextBlock Text="{Binding ThumbnailStatusText}" FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Visibility="{Binding ThumbnailStatusText, Converter={StaticResource VisibleWhenNotEmpty}}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Edición de metadatos con If-Match -->
+                            <TextBlock Text="Datos del estampado" FontSize="14" FontWeight="SemiBold"
+                                       Margin="0,0,0,8" />
+                            <TextBlock Text="Nombre" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox x:Name="EditNameBox"
+                                     Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                     MaxLength="120" Margin="0,4,0,2"
+                                     AutomationProperties.Name="Editar nombre del estampado" />
+                            <TextBlock Style="{StaticResource FieldErrorText}"
+                                       Text="{Binding ElementName=EditNameBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                       Visibility="{Binding ElementName=EditNameBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                            <TextBlock Text="Descripción" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
+                            <TextBox x:Name="EditDescriptionBox"
+                                     Text="{Binding EditDescription, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxLength="2000"
+                                     Margin="0,4,0,2"
+                                     AutomationProperties.Name="Editar descripción del estampado" />
+                            <TextBlock Style="{StaticResource FieldErrorText}"
+                                       Text="{Binding ElementName=EditDescriptionBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                       Visibility="{Binding ElementName=EditDescriptionBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                            <DockPanel LastChildFill="False" Margin="0,6,0,14">
+                                <CheckBox DockPanel.Dock="Left" Content="Estampado activo para personalización"
+                                          IsChecked="{Binding EditActive, Mode=TwoWay}" VerticalAlignment="Center"
+                                          FontSize="13" />
+                                <Button DockPanel.Dock="Right" Content="Guardar cambios"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding SavePrintCommand}" Margin="0" />
+                            </DockPanel>
+
+                            <!-- Historial inmutable de versiones -->
+                            <TextBlock Text="Historial de versiones" FontSize="14" FontWeight="SemiBold"
+                                       Margin="0,4,0,6" />
+                            <DataGrid ItemsSource="{Binding Versions}"
+                                      SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
+                                      Style="{StaticResource AdminDataGrid}"
+                                      MinHeight="110" MaxHeight="180" Margin="0,0,0,14"
+                                      AutomationProperties.Name="Historial de versiones del estampado">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Versión" Binding="{Binding VersionLabel}" Width="*" />
+                                    <DataGridTextColumn Header="Recargo" Binding="{Binding SurchargeDisplay}" Width="125" />
+                                    <DataGridTextColumn Header="Archivo" Binding="{Binding FileIdShort}" Width="90" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <!-- Publicar nueva versión (inmutable) -->
+                            <Border Background="{StaticResource SurfaceBackgroundBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1"
+                                    CornerRadius="4" Padding="14">
+                                <StackPanel>
+                                    <TextBlock Text="Publicar nueva versión" FontSize="14" FontWeight="SemiBold"
+                                               Margin="0,0,0,4" />
+                                    <TextBlock Text="Las versiones anteriores se conservan intactas para pedidos existentes."
+                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                               Margin="0,0,0,10" />
+                                    <TextBlock Text="Nuevo recargo (MXN)" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBox x:Name="VersionSurchargeBox"
+                                             Text="{Binding NewVersionSurchargeText, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}"
+                                             Margin="0,4,0,2"
+                                             AutomationProperties.Name="Recargo MXN de nueva versión" />
+                                    <TextBlock Style="{StaticResource FieldErrorText}"
+                                               Text="{Binding ElementName=VersionSurchargeBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                               Visibility="{Binding ElementName=VersionSurchargeBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
+                                        <Button Content="Elegir imagen..." Command="{Binding PickNewVersionImageCommand}"
+                                                Margin="0,0,10,0" />
+                                        <TextBox x:Name="VersionImageFileBox"
+                                                 Text="{Binding NewVersionImageFileName, Mode=OneWay, ValidatesOnNotifyDataErrors=True}"
+                                                 IsReadOnly="True" MinWidth="180" Margin="0"
+                                                 AutomationProperties.Name="Archivo de nueva versión" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource FieldErrorText}"
+                                               Text="{Binding ElementName=VersionImageFileBox, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
+                                               Visibility="{Binding ElementName=VersionImageFileBox, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                                    <Button Content="Publicar versión" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding PublishVersionCommand}"
+                                            HorizontalAlignment="Right" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

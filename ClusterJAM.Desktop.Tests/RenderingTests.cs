@@ -10,13 +10,16 @@ using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
 using ClusterJAM.Desktop.App.ViewModels.Orders;
+using ClusterJAM.Desktop.App.ViewModels.Personalization;
 using ClusterJAM.Desktop.App.Views;
 using ClusterJAM.Desktop.App.Views.Catalog;
 using ClusterJAM.Desktop.App.Views.Orders;
+using ClusterJAM.Desktop.App.Views.Personalization;
 using ClusterJAM.Desktop.Business.Authentication;
 using ClusterJAM.Desktop.Business.Catalog;
 using ClusterJAM.Desktop.Business.Common;
 using ClusterJAM.Desktop.Business.Orders;
+using ClusterJAM.Desktop.Business.Personalization;
 using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
@@ -61,6 +64,13 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("OrdersManufacturing", 820, 620)]
     public Task OrdersWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
         wpf.RunAsync(() => RenderOrdersAsync(scenario, width, height));
+
+    [Theory]
+    [InlineData("PrintsListAndDetail", 1180, 780)]
+    [InlineData("PrintsListAndDetail", 820, 620)]
+    [InlineData("PrintsCreatePanel", 1180, 780)]
+    public Task PrintsWorkspaceScreensRenderWithoutBindingErrors(string scenario, int width, int height) =>
+        wpf.RunAsync(() => RenderPrintsAsync(scenario, width, height));
 
     private static async Task RenderAsync(string screen, int width, int height)
     {
@@ -309,6 +319,55 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 {
                     Assert.NotNull(FindDescendant<OrderDetailView>(content));
                 }
+                Assert.Empty(listener.Errors);
+                SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            source.Listeners.Remove(listener);
+        }
+    }
+
+    private static async Task RenderPrintsAsync(string scenario, int width, int height)
+    {
+        using var listener = new BindingErrors();
+        var source = PresentationTraceSources.DataBindingSource;
+        source.Listeners.Add(listener);
+        source.Switch.Level = SourceLevels.Error;
+        try
+        {
+            var auth = new AuthenticationService(new FakeAuthClient());
+            await auth.LoginAsync("admin@example.com", "Password123!");
+            var fake = new FakePersonalizationPrintsClient();
+            var printsService = new PersonalizationPrintsService(fake);
+            using var printsWorkspace = new PrintsWorkspaceViewModel(printsService);
+            using var shell = new ShellViewModel(auth, printsWorkspace: printsWorkspace);
+
+            shell.SelectModuleCommand.Execute("Prints");
+            await printsWorkspace.OnActivatedAsync();
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (scenario == "PrintsCreatePanel")
+            {
+                printsWorkspace.OpenCreateCommand.Execute(null);
+                await Dispatcher.Yield(DispatcherPriority.Background);
+            }
+
+            var window = new MainWindow(shell);
+            try
+            {
+                var content = (FrameworkElement)window.Content;
+                content.Measure(new Size(width, height));
+                content.Arrange(new Rect(0, 0, width, height));
+                content.UpdateLayout();
+                await Dispatcher.Yield(DispatcherPriority.Background);
+
+                Assert.NotNull(FindDescendant<AdminShellView>(content));
+                Assert.NotNull(FindDescendant<PrintsWorkspaceView>(content));
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
             }

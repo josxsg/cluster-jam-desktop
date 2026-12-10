@@ -1,18 +1,18 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/orders-fulfillment` (227 passing xUnit cases).
+Baseline updated on `feat/desktop/personalization-prints` (261 passing xUnit cases).
 This matrix describes the implemented administration client, not yet-unimplemented
-Personalization or Reports/Dashboard screens, or backend guarantees. A simulated
+Personalization templates or Reports/Dashboard screens, or backend guarantees. A simulated
 transport does not replace integrated acceptance against the real services.
 
 The inventory below counts the six operations of `IAuthClient`, the 24 operations of
-`ICatalogClient`, and all seven administrative operations of `IOrdersClient`, with
-one row per operation. Thirty-one of these 37 operations have automated HTTP
-contract coverage (83.78%). The six catalog color/type operations remain pending in
-this matrix and are scheduled for closure in `test/desktop/admin-acceptance`. This
-operation measure complements the functional flow evidence below; it is separate from
-Coverlet line coverage and does not claim that every UI interaction or error path is
-covered.
+`ICatalogClient`, the seven administrative operations of `IOrdersClient`, and the ten
+operations of `IPersonalizationPrintsClient`, with one row per operation. Forty-one of
+these 47 operations have automated HTTP contract coverage (87.23%). The six catalog
+color/type operations remain pending in this matrix and are scheduled for closure in
+`test/desktop/admin-acceptance`. This operation measure complements the functional flow
+evidence below; it is separate from Coverlet line coverage and does not claim that every
+UI interaction or error path is covered.
 
 | Requirement | Client operation | Automated evidence |
 | --- | --- | --- |
@@ -53,6 +53,16 @@ covered.
 | RF27 | Advance order fulfillment status (`PATCH /status`, `If-Match`, `200`/`202`) | OrdersContractTests; OrdersServiceTests; OrderFulfillmentTests |
 | RF27 | Record carrier shipment dispatch (`POST /shipment`, `If-Match`) | OrdersContractTests; OrdersServiceTests; OrderFulfillmentTests |
 | RF27 | Confirm shipment delivery (`POST /shipment/delivery`, `If-Match`) | OrdersContractTests; OrdersServiceTests; OrderFulfillmentTests |
+| RF30 | Upload print original image (`POST /api/v1/files`, multipart) | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests; PrintsWorkspaceViewModelTests |
+| RF30 | List admin prints (cursor pagination) | PersonalizationPrintsContractTests; PrintsWorkspaceViewModelTests |
+| RF30 | Read admin print detail (`ETag`) | PersonalizationPrintsContractTests; PrintsWorkspaceViewModelTests |
+| RF30 | Create admin print (`POST /api/v1/admin/prints`) | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests; PrintsWorkspaceViewModelTests |
+| RF30 | Update admin print metadata and active flag (`PATCH`, `If-Match`) | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests; PrintsWorkspaceViewModelTests |
+| RF30 | List immutable print versions (cursor pagination) | PersonalizationPrintsContractTests; PrintsWorkspaceViewModelTests |
+| RF30 | Publish new print version (`expectedVersion`, `409` conflict handling) | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests; PrintsWorkspaceViewModelTests |
+| RF30 | Read print version detail | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests |
+| RF30 | Read print version thumbnail metadata | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests |
+| RF30 | Request signed thumbnail URL (`201`) and download without Bearer | PersonalizationPrintsContractTests; PersonalizationPrintsServiceTests; PrintsWorkspaceViewModelTests |
 
 Critical implemented flows have additional behavioral evidence:
 
@@ -68,6 +78,7 @@ Critical implemented flows have additional behavioral evidence:
 | Orders read, pagination, cancellation and logout isolation | OrdersViewModelsTests, OrdersContractTests and ShellAndValidationTests verify status filtering, indexed pagination, stale-response rejection, in-flight cancellation on logout without late repopulation, and STA rendering of pickup/shipping order details without binding errors. |
 | Orders manufacturing and secure artifact download | OrdersContractTests, OrdersServiceTests, OrderManufacturingTests and RenderingTests verify line manufacturing manifest parsing, sanitized local filename generation, path validation, prevention of silent overwrites, absence of `Authorization` header on Storage signed-URL downloads, signed-URL redaction from diagnostics/ToString, single refresh retry on expired links, active download cancellation and logout isolation. |
 | Orders fulfillment, preconditions and shipping | OrdersContractTests, OrdersServiceTests, OrderFulfillmentTests and RenderingTests verify strict backend transition eligibility (`RECOLECCION` vs `ENVIO`), no manual payment confirmation or unauthorized admin cancellation, `If-Match` preconditions (`412`/`428` stale recovery), `202` pending production handling, `409`/`422` error mapping, no automatic retry on mutations, and synchronized detail/list refresh. |
+| Personalization prints, versions and thumbnails | PersonalizationPrintsContractTests, PersonalizationPrintsServiceTests, PrintsWorkspaceViewModelTests and RenderingTests verify all 10 endpoints against `personalization.v1.json`, PNG/JPEG magic-byte and 10 MB upload validation, `If-Match` preconditions (`412`/`428`), immutable version history with `expectedVersion` (`409` conflict recovery), signed thumbnail download without `Authorization: Bearer`, `FILE_NOT_READY` graceful handling, no automatic retries on writes, logout cancellation/cleanup, and STA rendering without binding errors. |
 
 Line coverage includes App, Business and Data; only compiler output under `obj`
 is excluded by file. It does not exclude ViewModels, network adapters or startup.
