@@ -85,6 +85,11 @@ internal sealed class FakeCatalogClient : ICatalogClient
         get; set;
     }
 
+    public Action<CancellationToken>? ReferencesStarted
+    {
+        get; set;
+    }
+
     public Func<int, Guid?, PagedResult<CatalogProduct>>? ListProductsHandler
     {
         get; set;
@@ -151,6 +156,7 @@ internal sealed class FakeCatalogClient : ICatalogClient
     public async Task<CatalogReferences> GetReferencesAsync(CancellationToken cancellationToken = default)
     {
         ReferencesCallCount++;
+        ReferencesStarted?.Invoke(cancellationToken);
         if (BeforeReferences is not null)
         {
             await BeforeReferences();

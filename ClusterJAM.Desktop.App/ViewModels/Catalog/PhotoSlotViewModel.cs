@@ -7,7 +7,7 @@ using ClusterJAM.Desktop.Business.Errors;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
 
-public sealed class PhotoSlotViewModel : ObservableObject, IDisposable
+public sealed class PhotoSlotViewModel : CatalogOperationViewModel, IDisposable
 {
     private static readonly SolidColorBrush EmptyBg = CreateBrush(0xF1, 0xF5, 0xF9);
     private static readonly SolidColorBrush EmptyFg = CreateBrush(0x47, 0x55, 0x69);
@@ -26,10 +26,6 @@ public sealed class PhotoSlotViewModel : ObservableObject, IDisposable
     private PhotoSlotStatus _slot = new(PhotoSlotState.Empty, null, null);
     private PhotoLinks? _cachedLinks;
     private BitmapSource? _thumbnailImage;
-    private string _errorMessage = "";
-    private string _successMessage = "";
-    private bool _isStaleConflict;
-    private bool _isBusy;
     private bool _disposed;
 
     public PhotoSlotViewModel(
@@ -134,52 +130,7 @@ public sealed class PhotoSlotViewModel : ObservableObject, IDisposable
 
     public bool CanViewFull => !IsBusy && _colorId > 0 && State == PhotoSlotState.Active;
 
-    public string ErrorMessage
-    {
-        get => _errorMessage;
-        private set
-        {
-            if (SetProperty(ref _errorMessage, value))
-            {
-                OnPropertyChanged(nameof(ShowGeneralError));
-            }
-        }
-    }
 
-    public string SuccessMessage
-    {
-        get => _successMessage;
-        private set => SetProperty(ref _successMessage, value);
-    }
-
-    public bool IsStaleConflict
-    {
-        get => _isStaleConflict;
-        private set
-        {
-            if (SetProperty(ref _isStaleConflict, value))
-            {
-                OnPropertyChanged(nameof(ShowGeneralError));
-            }
-        }
-    }
-
-    public bool ShowGeneralError => !IsStaleConflict && !string.IsNullOrWhiteSpace(ErrorMessage);
-
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                OnPropertyChanged(nameof(IsIdle));
-                NotifyCommands();
-            }
-        }
-    }
-
-    public bool IsIdle => !IsBusy;
 
     public async Task LoadForColorAsync(int colorId, string colorName)
     {
@@ -488,7 +439,7 @@ public sealed class PhotoSlotViewModel : ObservableObject, IDisposable
         };
     }
 
-    private void NotifyCommands()
+    protected override void NotifyCommands()
     {
         OnPropertyChanged(nameof(CanRetire));
         OnPropertyChanged(nameof(CanViewFull));

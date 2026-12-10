@@ -141,7 +141,7 @@ public sealed class ReportsHttpClient(AuthenticatedApiExecutor api) : IReportsCl
 
     private static BigInteger Integer(string? text, bool signed = false)
     {
-        var digits = signed && text?.StartsWith("-", StringComparison.Ordinal) == true ? text[1..] : text;
+        var digits = signed && text?.StartsWith('-') == true ? text[1..] : text;
         if (string.IsNullOrEmpty(digits) || !digits.All(character => character is >= '0' and <= '9')
             || !BigInteger.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
         {

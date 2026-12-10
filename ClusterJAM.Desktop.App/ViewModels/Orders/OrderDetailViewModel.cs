@@ -222,7 +222,10 @@ public sealed class OrderDetailViewModel : ValidatableObservableObject, IDisposa
 
     public string PaymentStatusText => FormatPaymentStatus(Order?.PaymentStatus);
 
-    public string PaymentReadOnlyNotice =>
+    public string PaymentReadOnlyNotice
+    {
+        get;
+    } =
         "La confirmación del pago es automática y corresponde al sistema.";
 
     public OrderFulfillmentAction AvailableAction =>

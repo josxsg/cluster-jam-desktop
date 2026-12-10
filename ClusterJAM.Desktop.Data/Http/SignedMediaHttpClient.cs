@@ -56,7 +56,7 @@ public sealed class SignedMediaHttpClient(
                 {
                     throw new ApiException("PAYLOAD_TOO_LARGE", 413);
                 }
-                output.Write(buffer, 0, read);
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             }
             return output.ToArray();
         }

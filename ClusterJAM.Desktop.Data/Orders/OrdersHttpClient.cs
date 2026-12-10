@@ -4,6 +4,7 @@ using ClusterJAM.Desktop.Business.Common;
 using ClusterJAM.Desktop.Business.Errors;
 using ClusterJAM.Desktop.Business.Orders;
 using ClusterJAM.Desktop.Data.Http;
+using static ClusterJAM.Desktop.Data.Http.ApiResponseValidation;
 
 namespace ClusterJAM.Desktop.Data.Orders;
 
@@ -312,18 +313,8 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
     private static T RequireValue<T>(T? value, int statusCode) where T : class =>
         value ?? throw new ApiException("INVALID_RESPONSE", statusCode);
 
-    private static Guid RequireGuid(Guid? value, int statusCode) =>
-        value is { } guid && guid != Guid.Empty
-            ? guid
-            : throw new ApiException("INVALID_RESPONSE", statusCode);
 
-    private static string RequireText(string? value, int statusCode) =>
-        string.IsNullOrWhiteSpace(value)
-            ? throw new ApiException("INVALID_RESPONSE", statusCode)
-            : value.Trim();
 
-    private static string? NormalizeOptional(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static int RequireNonNegative(int? value, int statusCode) =>
         value is >= 0 ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);

@@ -6,7 +6,7 @@ using ClusterJAM.Desktop.Business.Errors;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
 
-public sealed class ProductEditorViewModel : ValidatableObservableObject, IDisposable
+public sealed class ProductEditorViewModel : CatalogEditorViewModel, IDisposable
 {
     private static readonly IReadOnlyDictionary<string, string> ServerFieldMap =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -21,15 +21,10 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Guid? _productId;
     private CatalogStatus _currentStatus = CatalogStatus.Draft;
-    private string _etag = "";
     private string _name = "";
     private string _description = "";
     private CatalogTypeRef? _selectedType;
     private CatalogStatusOption? _selectedStatus;
-    private string _errorMessage = "";
-    private string _successMessage = "";
-    private bool _isStaleConflict;
-    private bool _isBusy;
     private bool _disposed;
 
     public ProductEditorViewModel(
@@ -53,7 +48,7 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
         }
         else
         {
-            _selectedType = Types.FirstOrDefault();
+            _selectedType = (Types.Count > 0 ? Types[0] : null);
             RebuildStatusOptions(CatalogStatus.Draft);
         }
     }
@@ -96,25 +91,7 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
 
     public CatalogStatus CurrentStatus => _currentStatus;
 
-    public string ETag
-    {
-        get => _etag;
-        private set
-        {
-            if (SetProperty(ref _etag, value))
-            {
-                OnPropertyChanged(nameof(HasETag));
-                OnPropertyChanged(nameof(RevisionLabel));
-                SaveCommand.NotifyCanExecuteChanged();
-            }
-        }
-    }
 
-    public bool HasETag => !string.IsNullOrWhiteSpace(ETag);
-
-    public string RevisionLabel => HasETag
-        ? $"Revisión vigente (ETag): {ETag}"
-        : "Cargando revisión vigente...";
 
     public string Name
     {
@@ -168,56 +145,10 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
         }
     }
 
-    public string ErrorMessage
-    {
-        get => _errorMessage;
-        private set
-        {
-            if (SetProperty(ref _errorMessage, value))
-            {
-                OnPropertyChanged(nameof(ShowGeneralError));
-            }
-        }
-    }
 
-    public string SuccessMessage
-    {
-        get => _successMessage;
-        private set => SetProperty(ref _successMessage, value);
-    }
-
-    public bool IsStaleConflict
-    {
-        get => _isStaleConflict;
-        private set
-        {
-            if (SetProperty(ref _isStaleConflict, value))
-            {
-                OnPropertyChanged(nameof(ShowGeneralError));
-            }
-        }
-    }
-
-    public bool ShowGeneralError => !IsStaleConflict && !string.IsNullOrWhiteSpace(ErrorMessage);
-
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                OnPropertyChanged(nameof(IsIdle));
-                NotifyCommands();
-            }
-        }
-    }
-
-    public bool IsIdle => !IsBusy;
 
     private bool CanSave => !IsEditMode || HasETag;
 
-    public void ShowSuccess(string message) => SuccessMessage = message;
 
     public async Task LoadCurrentAsync()
     {
@@ -418,7 +349,7 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
         _currentStatus = product.Status;
         _name = product.Name;
         _description = product.Description ?? "";
-        _selectedType = Types.FirstOrDefault(type => type.Id == product.TypeId) ?? Types.FirstOrDefault();
+        _selectedType = Types.FirstOrDefault(type => type.Id == product.TypeId) ?? (Types.Count > 0 ? Types[0] : null);
         OnPropertyChanged(nameof(CurrentStatus));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Description));
@@ -429,13 +360,7 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
 
     private void RebuildStatusOptions(CatalogStatus status)
     {
-        AvailableStatuses.Clear();
-        foreach (var option in CatalogStatusOption.AllowedFrom(status))
-        {
-            AvailableStatuses.Add(option);
-        }
-        _selectedStatus = AvailableStatuses.FirstOrDefault(option => option.Status == status)
-            ?? AvailableStatuses.FirstOrDefault();
+        _selectedStatus = CatalogStatusOption.Reload(AvailableStatuses, status);
         OnPropertyChanged(nameof(SelectedStatus));
     }
 
@@ -454,7 +379,9 @@ public sealed class ProductEditorViewModel : ValidatableObservableObject, IDispo
         };
     }
 
-    private void NotifyCommands()
+    protected override void NotifyRevisionChanged() => SaveCommand.NotifyCanExecuteChanged();
+
+    protected override void NotifyCommands()
     {
         SaveCommand.NotifyCanExecuteChanged();
         ReloadCurrentCommand.NotifyCanExecuteChanged();

@@ -5,7 +5,7 @@ using ClusterJAM.Desktop.Business.Errors;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
 
-public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, IDisposable
+public sealed class GarmentTypeEditorViewModel : CatalogEditorViewModel, IDisposable
 {
     private static readonly IReadOnlyDictionary<string, string> ServerFieldMap =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -16,12 +16,7 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
     private readonly CatalogService _catalog;
     private readonly int? _typeId;
     private readonly CancellationTokenSource _lifetime = new();
-    private string _etag = "";
     private string _name = "";
-    private string _errorMessage = "";
-    private string _successMessage = "";
-    private bool _isStaleConflict;
-    private bool _isBusy;
     private bool _disposed;
 
     public GarmentTypeEditorViewModel(
@@ -70,25 +65,7 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
 
     public string SubmitLabel => IsEditMode ? "Guardar tipo" : "Crear tipo";
 
-    public string ETag
-    {
-        get => _etag;
-        private set
-        {
-            if (SetProperty(ref _etag, value))
-            {
-                OnPropertyChanged(nameof(HasETag));
-                OnPropertyChanged(nameof(RevisionLabel));
-                SaveCommand.NotifyCanExecuteChanged();
-            }
-        }
-    }
 
-    public bool HasETag => !string.IsNullOrWhiteSpace(ETag);
-
-    public string RevisionLabel => HasETag
-        ? $"Revisión vigente (ETag): {ETag}"
-        : "Cargando revisión vigente...";
 
     public string Name
     {
@@ -103,56 +80,10 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
         }
     }
 
-    public string ErrorMessage
-    {
-        get => _errorMessage;
-        private set
-        {
-            if (SetProperty(ref _errorMessage, value))
-            {
-                OnPropertyChanged(nameof(ShowGeneralError));
-            }
-        }
-    }
 
-    public string SuccessMessage
-    {
-        get => _successMessage;
-        private set => SetProperty(ref _successMessage, value);
-    }
-
-    public bool IsStaleConflict
-    {
-        get => _isStaleConflict;
-        private set
-        {
-            if (SetProperty(ref _isStaleConflict, value))
-            {
-                OnPropertyChanged(nameof(ShowGeneralError));
-            }
-        }
-    }
-
-    public bool ShowGeneralError => !IsStaleConflict && !string.IsNullOrWhiteSpace(ErrorMessage);
-
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                OnPropertyChanged(nameof(IsIdle));
-                NotifyCommands();
-            }
-        }
-    }
-
-    public bool IsIdle => !IsBusy;
 
     private bool CanSave => !IsEditMode || HasETag;
 
-    public void ShowSuccess(string message) => SuccessMessage = message;
 
     public async Task LoadCurrentAsync()
     {
@@ -329,7 +260,9 @@ public sealed class GarmentTypeEditorViewModel : ValidatableObservableObject, ID
         };
     }
 
-    private void NotifyCommands()
+    protected override void NotifyRevisionChanged() => SaveCommand.NotifyCanExecuteChanged();
+
+    protected override void NotifyCommands()
     {
         SaveCommand.NotifyCanExecuteChanged();
         ReloadCurrentCommand.NotifyCanExecuteChanged();

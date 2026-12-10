@@ -82,6 +82,7 @@ public static class CatalogErrorMessages
         return message;
     }
 
+    // Keep the validation callback signature; raw server details must never become UI messages.
     public static string FormatFieldError(string apiField, string serverDetail) =>
         apiField.ToLowerInvariant() switch
         {
@@ -96,7 +97,7 @@ public static class CatalogErrorMessages
             "quantitydelta" => "El ajuste debe ser un entero distinto de cero entre -1,000,000 y 1,000,000.",
             "reason" => "Escribe un motivo válido (máx. 200 caracteres sin caracteres de control).",
             "hex" => "El color debe usar formato hexadecimal #RRGGBB (ejemplo: #FF5733).",
-            _ => string.IsNullOrWhiteSpace(serverDetail) ? "Valor no válido." : "Valor no válido."
+            _ => "Valor no válido."
         };
 
     public static string FormatReferenceFieldError(string apiField, string serverDetail) =>

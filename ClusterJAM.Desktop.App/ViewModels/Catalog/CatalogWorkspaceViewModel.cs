@@ -13,6 +13,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
     private ProductEditorViewModel? _activeCreator;
     private CatalogReferencesViewModel? _activeReferences;
     private CancellationTokenSource? _navigation;
+    private int _navigationVersion;
     private bool _disposed;
 
     public CatalogWorkspaceViewModel(CatalogService catalog, IPhotoInteractionService? photoInteractions = null)
@@ -85,7 +86,15 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
         {
             return;
         }
-        _navigation?.Cancel();
+        var version = ++_navigationVersion;
+        if (_navigation is { } previous)
+        {
+            await previous.CancelAsync();
+        }
+        if (_disposed || version != _navigationVersion)
+        {
+            return;
+        }
         DisposeSecondaryViews();
         var referencesViewModel = new CatalogReferencesViewModel(_catalog, Products.References);
         referencesViewModel.BackRequested += OnBackToListRequested;
@@ -97,6 +106,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
 
     public void ReturnToList()
     {
+        _navigationVersion++;
         _navigation?.Cancel();
         DisposeSecondaryViews();
         ActiveView = Products;
@@ -115,7 +125,15 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
         {
             return null;
         }
-        _navigation?.Cancel();
+        var version = ++_navigationVersion;
+        if (_navigation is { } previous)
+        {
+            await previous.CancelAsync();
+        }
+        if (_disposed || version != _navigationVersion)
+        {
+            return null;
+        }
         using var request = new CancellationTokenSource();
         _navigation = request;
         try
@@ -192,6 +210,7 @@ public sealed class CatalogWorkspaceViewModel : ObservableObject, IAdminWorkspac
             return;
         }
         _disposed = true;
+        _navigationVersion++;
         _navigation?.Cancel();
         DisposeSecondaryViews();
         Products.ProductDetailRequested -= OnProductDetailRequested;

@@ -193,3 +193,13 @@ by Sonar, local line/condition coverage changes from 114/144 (79.17%, matching
 Sonar's rounded 79.2%) to 128/144 (88.89%). This is a local estimate, not a new
 server Quality Gate result; the PR must be analyzed again after the manual push.
 No production code, gate threshold, exclusion or workflow was changed for this fix.
+
+The subsequent `fix/desktop/sonar-debt` review addresses the 17 overall-code
+findings at merged main revision `8f09064`, with shared Catalog form/list state,
+status palettes and primitive HTTP validators. SonarDebtRegressionTests protect
+async cancellation ordering, exact frozen colors, one-way bindings, sanitized
+validation fallback and empty reference selection. All existing regressions and
+21 new cases pass: 626 total, with 8399/9364 executable lines (89.69%): App 86.89%,
+Business 94.27%, Data 96.77%. Reports are in `artifacts/sonar-debt-validation-01`
+and `artifacts/sonar-debt-coverage-01`. See [the issue/duplication/dependency review
+and server-validation limits](sonar-review.md). Integrated acceptance remains pending.
