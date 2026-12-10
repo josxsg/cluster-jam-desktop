@@ -622,7 +622,10 @@ public sealed class OrderDetailViewModel : ValidatableObservableObject, IDisposa
         if ((error.Status == 422 || error.Code is "UNPROCESSABLE_ENTITY" or "VALIDATION_ERROR")
             && error.ValidationErrors.Count > 0)
         {
-            ApplyServerValidationErrors(error.ValidationErrors, DispatchFieldMap, OrdersErrorMessages.FormatFieldError);
+            ApplyServerValidationErrors(
+                error.ValidationErrors,
+                DispatchFieldMap,
+                (field, _) => OrdersErrorMessages.FormatFieldError(field));
         }
 
         ErrorMessage = OrdersErrorMessages.For(error, operation);

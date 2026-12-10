@@ -298,10 +298,10 @@ public sealed class OrderFulfillmentTests
         Assert.Contains("datos ingresados", OrdersErrorMessages.For(new ApiException("HTTP_422", 422), OrdersOperation.DispatchShipment));
         Assert.Contains("conflicto", OrdersErrorMessages.For(new ApiException("HTTP_409", 409), OrdersOperation.List));
 
-        Assert.Contains("Paquetería", OrdersErrorMessages.FormatFieldError("carrier", "bad"));
-        Assert.Contains("guía", OrdersErrorMessages.FormatFieldError("trackingNumber", "bad"));
-        Assert.Contains("estado destino", OrdersErrorMessages.FormatFieldError("status", "bad"));
-        Assert.Equal("Valor no válido.", OrdersErrorMessages.FormatFieldError("other", ""));
+        Assert.Contains("Paquetería", OrdersErrorMessages.FormatFieldError("carrier"));
+        Assert.Contains("guía", OrdersErrorMessages.FormatFieldError("trackingNumber"));
+        Assert.Contains("estado destino", OrdersErrorMessages.FormatFieldError("status"));
+        Assert.Equal("Valor no válido.", OrdersErrorMessages.FormatFieldError("other"));
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

@@ -74,13 +74,13 @@ public static class OrdersErrorMessages
         return message;
     }
 
-    public static string FormatFieldError(string apiField, string serverDetail) =>
+    public static string FormatFieldError(string apiField) =>
         apiField.ToLowerInvariant() switch
         {
             "carrier" => "Paquetería no válida (1 a 80 caracteres permitidos).",
             "trackingnumber" => "Número de guía no válido (A-Z, 0-9, ., _ o -, máx. 100).",
             "status" => "El estado destino no es válido para este pedido.",
-            _ => string.IsNullOrWhiteSpace(serverDetail) ? "Valor no válido." : "Valor no válido."
+            _ => "Valor no válido."
         };
 
     private static string NotFoundMessage(OrdersOperation operation) => operation switch
