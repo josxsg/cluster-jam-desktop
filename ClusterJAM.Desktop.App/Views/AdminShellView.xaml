@@ -8,7 +8,9 @@
              xmlns:views="clr-namespace:ClusterJAM.Desktop.App.Views"
              xmlns:catalogViews="clr-namespace:ClusterJAM.Desktop.App.Views.Catalog"
              xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders"
-             xmlns:personalizationViews="clr-namespace:ClusterJAM.Desktop.App.Views.Personalization">
+             xmlns:personalizationViews="clr-namespace:ClusterJAM.Desktop.App.Views.Personalization"
+             xmlns:reportsVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Reports"
+             xmlns:reportsViews="clr-namespace:ClusterJAM.Desktop.App.Views.Reports">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -28,6 +30,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type personalizationVm:TemplatesWorkspaceViewModel}">
                 <personalizationViews:TemplatesWorkspaceView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type reportsVm:ReportsWorkspaceViewModel}">
+                <reportsViews:ReportsWorkspaceView />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -81,6 +86,13 @@
                             CommandParameter="Templates"
                             Visibility="{Binding HasTemplatesModule, Converter={StaticResource VisibleWhenTrue}}"
                             AutomationProperties.Name="Módulo Plantillas y zonas" />
+                    <Button Content="Reportes"
+                            Style="{StaticResource SidebarNavButton}"
+                            Tag="{Binding ReportsNavTag}"
+                            Command="{Binding SelectModuleCommand}"
+                            CommandParameter="Reports"
+                            Visibility="{Binding HasReportsModule, Converter={StaticResource VisibleWhenTrue}}"
+                            AutomationProperties.Name="Módulo Reportes" />
                 </StackPanel>
 
                 <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"

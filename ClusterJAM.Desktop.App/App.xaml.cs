@@ -7,11 +7,13 @@ using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
 using ClusterJAM.Desktop.App.ViewModels.Orders;
 using ClusterJAM.Desktop.App.ViewModels.Personalization;
+using ClusterJAM.Desktop.App.ViewModels.Reports;
 using ClusterJAM.Desktop.Business.Authentication;
 using ClusterJAM.Desktop.Business.Catalog;
 using ClusterJAM.Desktop.Business.Common;
 using ClusterJAM.Desktop.Business.Orders;
 using ClusterJAM.Desktop.Business.Personalization;
+using ClusterJAM.Desktop.Business.Reports;
 using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Catalog;
 using ClusterJAM.Desktop.Data.Configuration;
@@ -19,6 +21,7 @@ using ClusterJAM.Desktop.Data.Diagnostics;
 using ClusterJAM.Desktop.Data.Http;
 using ClusterJAM.Desktop.Data.Orders;
 using ClusterJAM.Desktop.Data.Personalization;
+using ClusterJAM.Desktop.Data.Reports;
 
 namespace ClusterJAM.Desktop.App;
 
@@ -72,12 +75,16 @@ public partial class App : Application
             var templatesWorkspace = new TemplatesWorkspaceViewModel(
                 new PersonalizationTemplatesService(templatesClient), catalogService);
 
+            IReportsClient reportsClient = new ReportsHttpClient(authenticatedApi);
+            var reportsWorkspace = new ReportsWorkspaceViewModel(new ReportsService(reportsClient));
+
             MainWindow = new MainWindow(new ShellViewModel(
                 _authentication,
                 catalogWorkspace,
                 ordersWorkspace,
                 printsWorkspace,
-                templatesWorkspace));
+                templatesWorkspace,
+                reportsWorkspace));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
