@@ -6,16 +6,19 @@ using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
 using ClusterJAM.Desktop.App.ViewModels.Orders;
+using ClusterJAM.Desktop.App.ViewModels.Personalization;
 using ClusterJAM.Desktop.Business.Authentication;
 using ClusterJAM.Desktop.Business.Catalog;
 using ClusterJAM.Desktop.Business.Common;
 using ClusterJAM.Desktop.Business.Orders;
+using ClusterJAM.Desktop.Business.Personalization;
 using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Catalog;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Diagnostics;
 using ClusterJAM.Desktop.Data.Http;
 using ClusterJAM.Desktop.Data.Orders;
+using ClusterJAM.Desktop.Data.Personalization;
 
 namespace ClusterJAM.Desktop.App;
 
@@ -59,7 +62,17 @@ public partial class App : Application
                 new WpfOrderArtifactInteractionService(),
                 new WpfOrderFulfillmentInteractionService());
 
-            MainWindow = new MainWindow(new ShellViewModel(_authentication, catalogWorkspace, ordersWorkspace));
+            IPersonalizationPrintsClient printsClient = new PersonalizationPrintsHttpClient(authenticatedApi);
+            var printsService = new PersonalizationPrintsService(printsClient, mediaDownloader);
+            var printsWorkspace = new PrintsWorkspaceViewModel(
+                printsService,
+                new WpfPhotoInteractionService());
+
+            MainWindow = new MainWindow(new ShellViewModel(
+                _authentication,
+                catalogWorkspace,
+                ordersWorkspace,
+                printsWorkspace));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

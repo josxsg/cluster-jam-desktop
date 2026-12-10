@@ -4,9 +4,11 @@
              xmlns:viewModels="clr-namespace:ClusterJAM.Desktop.App.ViewModels"
              xmlns:catalogVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Catalog"
              xmlns:ordersVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Orders"
+             xmlns:personalizationVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Personalization"
              xmlns:views="clr-namespace:ClusterJAM.Desktop.App.Views"
              xmlns:catalogViews="clr-namespace:ClusterJAM.Desktop.App.Views.Catalog"
-             xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders">
+             xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders"
+             xmlns:personalizationViews="clr-namespace:ClusterJAM.Desktop.App.Views.Personalization">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -20,6 +22,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type ordersVm:OrdersWorkspaceViewModel}">
                 <ordersViews:OrdersWorkspaceView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type personalizationVm:PrintsWorkspaceViewModel}">
+                <personalizationViews:PrintsWorkspaceView />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -59,6 +64,13 @@
                             CommandParameter="Orders"
                             Visibility="{Binding HasOrdersModule, Converter={StaticResource VisibleWhenTrue}}"
                             AutomationProperties.Name="Módulo Pedidos" />
+                    <Button Content="Estampados"
+                            Style="{StaticResource SidebarNavButton}"
+                            Tag="{Binding PrintsNavTag}"
+                            Command="{Binding SelectModuleCommand}"
+                            CommandParameter="Prints"
+                            Visibility="{Binding HasPrintsModule, Converter={StaticResource VisibleWhenTrue}}"
+                            AutomationProperties.Name="Módulo Estampados" />
                 </StackPanel>
 
                 <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"
