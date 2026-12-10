@@ -1,6 +1,6 @@
 # Desktop requirement and operation coverage
 
-Baseline updated on `feat/desktop/dashboard`; results are recorded below.
+Baseline updated on `test/desktop/admin-acceptance`; results are recorded below.
 This matrix describes the implemented administration client, including Resumen.
 It does not prove backend guarantees. A simulated transport does
 not replace integrated acceptance against the real services.
@@ -9,10 +9,11 @@ The inventory below counts the six operations of `IAuthClient`, the 24 operation
 `ICatalogClient`, the seven administrative operations of `IOrdersClient`, and the ten
 operations of `IPersonalizationPrintsClient`, and four operations of
 `IPersonalizationTemplatesClient`, and three operations of `IReportsClient`, with
-one row per operation. Forty-eight of these 54 operations have automated HTTP
-contract coverage (88.89%). The six catalog
-color/type operations remain pending in this matrix and are scheduled for closure in
-`test/desktop/admin-acceptance`. This operation measure complements the functional flow
+one row per operation. All 54 operations have automated HTTP coverage (100% of
+this operation inventory): 51 use pinned OpenAPI references and three Reports
+operations use implementation-derived fixtures, as explained below. The six
+color/type operations now include contract and editor-flow evidence. This operation
+measure complements the functional flow
 evidence below; it is separate from Coverlet line coverage and does not claim that every
 UI interaction or error path is covered.
 
@@ -42,12 +43,12 @@ UI interaction or error path is covered.
 | RF09/RF28 | Replace photo | CatalogContractTests; ProductPhotosViewModelTests |
 | RF09/RF28 | Retire photo | CatalogContractTests; ProductPhotosViewModelTests |
 | RF09/RF28 | Create temporary photo links | CatalogContractTests; ProductPhotosViewModelTests |
-| RF28 | Read color | Pending automated contract and editor-flow evidence |
-| RF28 | Create color | Pending automated contract and editor-flow evidence |
-| RF28 | Edit color | Pending automated contract and editor-flow evidence |
-| RF28 | Read garment type | Pending automated contract and editor-flow evidence |
-| RF28 | Create garment type | Pending automated contract and editor-flow evidence |
-| RF28 | Edit garment type | Pending automated contract and editor-flow evidence |
+| RF28 | Read color | CatalogContractTests; CatalogReferencesContractTests; CatalogReferencesTests |
+| RF28 | Create color | CatalogContractTests; CatalogReferencesContractTests; CatalogReferencesTests |
+| RF28 | Edit color | CatalogContractTests; CatalogReferencesContractTests; CatalogReferencesTests |
+| RF28 | Read garment type | CatalogContractTests; CatalogReferencesContractTests; CatalogReferencesTests |
+| RF28 | Create garment type | CatalogContractTests; CatalogReferencesContractTests; CatalogReferencesTests |
+| RF28 | Edit garment type | CatalogContractTests; CatalogReferencesContractTests; CatalogReferencesTests |
 | RF27 | List orders (`status`, `page`, `size`) | OrdersContractTests; OrdersServiceTests; OrdersViewModelsTests |
 | RF27 | Read order detail (`ETag`, snapshot, delivery, lines) | OrdersContractTests; OrdersServiceTests; OrdersViewModelsTests |
 | RF27 | Read line manufacturing manifest (face, zone, mm, originals, previews) | OrdersContractTests; OrdersServiceTests; OrderManufacturingTests |
@@ -80,6 +81,7 @@ Critical implemented flows have additional behavioral evidence:
 
 | Flow | Evidence and limit |
 | --- | --- |
+| Catalog references and final client acceptance | CatalogReferencesTests and CatalogReferencesContractTests cover validation, normalized inputs, strong revisions, write/no-replay policy, conflicts, cache invalidation without waiting for pending reads and disposal isolation. AdminAcceptanceTests cover all six real workspaces, responsive reference forms, logout refresh and late product navigation. See [integrated acceptance checklist and remaining limits](admin-acceptance.md). |
 | Administrator restriction and changed roles | AuthenticationTests and SessionSecurityTests reject client/unknown roles and discard sessions. APIs must still enforce authorization independently. |
 | Session expiry, renewal and logout | ConcurrentUnauthorizedRetriesRotateRefreshTokenOnlyOnce, IdleTimeoutRevokesSessionAndReturnsToLogin and ShutdownBestEffortLogoutRespectsShortTimeoutAndSwallowsErrors. |
 | Stock edits and idempotency | IdempotencyKeyIsPreservedOnTransientFailureReplayedAndRegeneratedOnInputEdit and InventoryValidatesClientInputsHandles409ReservedStockAndMaps422Inline. Server stock concurrency remains backend responsibility. |
@@ -170,3 +172,10 @@ A local unsigned, self-contained win-x64 installer was built in
 `artifacts/dashboard-package-01`; packaging checks and the manifest SHA-256 were
 verified. It is a working-tree preview, not a published release or a completed
 installation/upgrade acceptance test.
+
+The final automated acceptance increment measured 8520/9512 executable lines
+(89.57%): App 86.75%, Business 94.27%, Data 96.79%, with 595 passing xUnit cases
+and no failures or skips. Results: `artifacts/admin-validation-01` and
+`artifacts/admin-coverage-01`. Format, strict Release build, the weighted >=70%
+gate and its regression checks passed without new exclusions or threshold changes.
+Integrated acceptance remains pending as listed in [the checklist](admin-acceptance.md).

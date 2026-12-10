@@ -12,6 +12,12 @@ internal sealed class FakeCatalogClient : ICatalogClient
     public static readonly Guid PhotoId = Guid.Parse("44444444-4444-4444-8444-444444444444");
     public static readonly Guid ActorId = Guid.Parse("55555555-5555-4555-8555-555555555555");
 
+    public List<string> ReferenceCalls { get; } = [];
+    public Func<string, CancellationToken, Task>? BeforeReferenceOperation
+    {
+        get; set;
+    }
+
     public ApiException? Failure
     {
         get; set;
@@ -153,20 +159,30 @@ internal sealed class FakeCatalogClient : ICatalogClient
         return References;
     }
 
-    public Task<VersionedResource<CatalogColorRef>> GetColorAsync(
+    public async Task<VersionedResource<CatalogColorRef>> GetColorAsync(
         int colorId,
         CancellationToken cancellationToken = default)
     {
+        ReferenceCalls.Add("GetColor");
+        if (BeforeReferenceOperation is { } before)
+        {
+            await before("GetColor", cancellationToken);
+        }
         ThrowIfFailed();
         var color = References.Colors.FirstOrDefault(item => item.Id == colorId)
             ?? new CatalogColorRef(colorId, $"Color #{colorId}", "#000000");
-        return Task.FromResult(new VersionedResource<CatalogColorRef>(color, $"\"c-{colorId}-0\""));
+        return new VersionedResource<CatalogColorRef>(color, $"\"c-{colorId}-0\"");
     }
 
-    public Task<VersionedResource<CatalogColorRef>> CreateColorAsync(
+    public async Task<VersionedResource<CatalogColorRef>> CreateColorAsync(
         ColorInput input,
         CancellationToken cancellationToken = default)
     {
+        ReferenceCalls.Add("CreateColor");
+        if (BeforeReferenceOperation is { } before)
+        {
+            await before("CreateColor", cancellationToken);
+        }
         ThrowIfFailed();
         var nextId = References.Colors.Count == 0 ? 1 : References.Colors.Max(item => item.Id) + 1;
         var created = new CatalogColorRef(nextId, input.Name, input.Hex);
@@ -174,39 +190,54 @@ internal sealed class FakeCatalogClient : ICatalogClient
         {
             Colors = [.. References.Colors, created]
         };
-        return Task.FromResult(new VersionedResource<CatalogColorRef>(created, $"\"c-{nextId}-0\""));
+        return new VersionedResource<CatalogColorRef>(created, $"\"c-{nextId}-0\"");
     }
 
-    public Task<VersionedResource<CatalogColorRef>> EditColorAsync(
+    public async Task<VersionedResource<CatalogColorRef>> EditColorAsync(
         int colorId,
         string ifMatch,
         ColorInput input,
         CancellationToken cancellationToken = default)
     {
         LastIfMatch = ifMatch;
+        ReferenceCalls.Add("EditColor");
+        if (BeforeReferenceOperation is { } before)
+        {
+            await before("EditColor", cancellationToken);
+        }
         ThrowIfFailed();
         var updated = new CatalogColorRef(colorId, input.Name, input.Hex);
         References = References with
         {
             Colors = References.Colors.Select(item => item.Id == colorId ? updated : item).ToArray()
         };
-        return Task.FromResult(new VersionedResource<CatalogColorRef>(updated, $"\"c-{colorId}-1\""));
+        return new VersionedResource<CatalogColorRef>(updated, $"\"c-{colorId}-1\"");
     }
 
-    public Task<VersionedResource<CatalogTypeRef>> GetTypeAsync(
+    public async Task<VersionedResource<CatalogTypeRef>> GetTypeAsync(
         int typeId,
         CancellationToken cancellationToken = default)
     {
+        ReferenceCalls.Add("GetType");
+        if (BeforeReferenceOperation is { } before)
+        {
+            await before("GetType", cancellationToken);
+        }
         ThrowIfFailed();
         var type = References.Types.FirstOrDefault(item => item.Id == typeId)
             ?? new CatalogTypeRef(typeId, $"Tipo #{typeId}");
-        return Task.FromResult(new VersionedResource<CatalogTypeRef>(type, $"\"t-{typeId}-0\""));
+        return new VersionedResource<CatalogTypeRef>(type, $"\"t-{typeId}-0\"");
     }
 
-    public Task<VersionedResource<CatalogTypeRef>> CreateTypeAsync(
+    public async Task<VersionedResource<CatalogTypeRef>> CreateTypeAsync(
         GarmentTypeInput input,
         CancellationToken cancellationToken = default)
     {
+        ReferenceCalls.Add("CreateType");
+        if (BeforeReferenceOperation is { } before)
+        {
+            await before("CreateType", cancellationToken);
+        }
         ThrowIfFailed();
         var nextId = References.Types.Count == 0 ? 1 : References.Types.Max(item => item.Id) + 1;
         var created = new CatalogTypeRef(nextId, input.Name);
@@ -214,23 +245,28 @@ internal sealed class FakeCatalogClient : ICatalogClient
         {
             Types = [.. References.Types, created]
         };
-        return Task.FromResult(new VersionedResource<CatalogTypeRef>(created, $"\"t-{nextId}-0\""));
+        return new VersionedResource<CatalogTypeRef>(created, $"\"t-{nextId}-0\"");
     }
 
-    public Task<VersionedResource<CatalogTypeRef>> EditTypeAsync(
+    public async Task<VersionedResource<CatalogTypeRef>> EditTypeAsync(
         int typeId,
         string ifMatch,
         GarmentTypeInput input,
         CancellationToken cancellationToken = default)
     {
         LastIfMatch = ifMatch;
+        ReferenceCalls.Add("EditType");
+        if (BeforeReferenceOperation is { } before)
+        {
+            await before("EditType", cancellationToken);
+        }
         ThrowIfFailed();
         var updated = new CatalogTypeRef(typeId, input.Name);
         References = References with
         {
             Types = References.Types.Select(item => item.Id == typeId ? updated : item).ToArray()
         };
-        return Task.FromResult(new VersionedResource<CatalogTypeRef>(updated, $"\"t-{typeId}-1\""));
+        return new VersionedResource<CatalogTypeRef>(updated, $"\"t-{typeId}-1\"");
     }
 
     public Task<PagedResult<CatalogProduct>> ListProductsAsync(

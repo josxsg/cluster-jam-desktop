@@ -12,26 +12,44 @@ public sealed class CatalogService(
 
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim _referencesGate = new(1, 1);
+    private readonly object _referencesLock = new();
     private CatalogReferences? _cachedReferences;
+    private int _referencesGeneration;
 
     public async Task<CatalogReferences> GetReferencesAsync(
         bool forceRefresh = false,
         CancellationToken cancellationToken = default)
     {
-        if (!forceRefresh && _cachedReferences is { } cached)
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_referencesLock)
         {
-            return cached;
+            if (!forceRefresh && _cachedReferences is { } cached)
+            {
+                return cached;
+            }
         }
 
         await _referencesGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!forceRefresh && _cachedReferences is { } existing)
+            int generation;
+            lock (_referencesLock)
             {
-                return existing;
+                if (!forceRefresh && _cachedReferences is { } existing)
+                {
+                    return existing;
+                }
+                generation = _referencesGeneration;
             }
             var loaded = await client.GetReferencesAsync(cancellationToken).ConfigureAwait(false);
-            _cachedReferences = loaded;
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (_referencesLock)
+            {
+                if (generation == _referencesGeneration)
+                {
+                    _cachedReferences = loaded;
+                }
+            }
             return loaded;
         }
         finally
@@ -42,14 +60,10 @@ public sealed class CatalogService(
 
     public void InvalidateReferencesCache()
     {
-        _referencesGate.Wait();
-        try
+        lock (_referencesLock)
         {
             _cachedReferences = null;
-        }
-        finally
-        {
-            _referencesGate.Release();
+            _referencesGeneration++;
         }
     }
 

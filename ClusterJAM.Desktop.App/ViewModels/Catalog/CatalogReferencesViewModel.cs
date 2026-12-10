@@ -177,6 +177,10 @@ public sealed class CatalogReferencesViewModel : ObservableObject, IDisposable
         try
         {
             var loaded = await _catalog.GetReferencesAsync(forceRefresh: true, _lifetime.Token);
+            if (_disposed)
+            {
+                return;
+            }
             ApplyReferences(loaded);
             ReferencesChanged?.Invoke(this, loaded);
         }
@@ -359,7 +363,7 @@ public sealed class CatalogReferencesViewModel : ObservableObject, IDisposable
 
     private void HandleError(Exception error)
     {
-        if (error is OperationCanceledException && _lifetime.IsCancellationRequested)
+        if (_disposed || error is OperationCanceledException && _lifetime.IsCancellationRequested)
         {
             return;
         }

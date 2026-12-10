@@ -218,6 +218,10 @@ public sealed class ColorEditorViewModel : ValidatableObservableObject, IDisposa
         try
         {
             var latest = await _catalog.GetColorAsync(id, _lifetime.Token);
+            if (_disposed)
+            {
+                return;
+            }
             ApplyLoadedColor(latest.Value, latest.ETag);
             IsStaleConflict = false;
             ColorSaved?.Invoke(this, latest);
@@ -228,7 +232,10 @@ public sealed class ColorEditorViewModel : ValidatableObservableObject, IDisposa
         }
         catch (ApiException api)
         {
-            ErrorMessage = CatalogErrorMessages.For(api, CatalogOperation.EditColor);
+            if (!_disposed)
+            {
+                ErrorMessage = CatalogErrorMessages.For(api, CatalogOperation.EditColor);
+            }
         }
         finally
         {
@@ -260,12 +267,20 @@ public sealed class ColorEditorViewModel : ValidatableObservableObject, IDisposa
             if (_colorId is { } id)
             {
                 saved = await _catalog.EditColorAsync(id, ETag, normalizedName, normalizedHex, _lifetime.Token);
+                if (_disposed)
+                {
+                    return;
+                }
                 ApplyLoadedColor(saved.Value, saved.ETag);
                 SuccessMessage = "Color actualizado correctamente.";
             }
             else
             {
                 saved = await _catalog.CreateColorAsync(normalizedName, normalizedHex, _lifetime.Token);
+                if (_disposed)
+                {
+                    return;
+                }
                 ApplyLoadedColor(saved.Value, saved.ETag);
                 SuccessMessage = "Color creado correctamente.";
             }
@@ -282,7 +297,10 @@ public sealed class ColorEditorViewModel : ValidatableObservableObject, IDisposa
         }
         catch (ApiException api)
         {
-            HandleApiError(api);
+            if (!_disposed)
+            {
+                HandleApiError(api);
+            }
         }
         finally
         {
@@ -365,7 +383,7 @@ public sealed class ColorEditorViewModel : ValidatableObservableObject, IDisposa
 
     private void HandleUnexpectedError(Exception error)
     {
-        if (error is OperationCanceledException && _lifetime.IsCancellationRequested)
+        if (_disposed || error is OperationCanceledException && _lifetime.IsCancellationRequested)
         {
             return;
         }
