@@ -73,6 +73,21 @@ Template version creation includes a numeric zone/size editor. Reports includes
 financial cash flows/daily series, order counts and paid-unit garment rankings.
 The **Resumen** dashboard visualizes daily payments/refunds and orders by state.
 
+### Desktop visual identity and session lifetime
+
+All workspaces use the shared warm canvas, white cards, rounded inputs and dark
+primary actions from the Android/reference visual identity. Roboto Regular, Medium
+and Bold are embedded resources and work offline (see `ClusterJAM.Desktop.App/Assets/Fonts/LICENSE.txt`). Technical resource
+identifiers, ETags and concurrency revisions are kept in the service/view-model
+layer and are not presented to administrators. SKU, order folios and immutable
+print/template history remain visible as operational information.
+
+Sessions are process-local: no credentials are restored from disk on startup.
+There is no inactivity timeout. The background timer only renews server
+credentials; renewal still validates administrator authorization. Manual logout
+and application shutdown clear the session, with best-effort remote revocation.
+A server rejection or revoked authorization can still require a new login.
+
 ### Dashboard
 
 Open **Resumen** to load the last 30 calendar days in Ciudad de México, or select
@@ -132,6 +147,21 @@ There is no versioned Reports OpenAPI snapshot in the reference repository.
 See [the implementation-derived contract reference](quality/reports-contract-reference.md)
 for reviewed sources/commit, response semantics, test limits and integrated QA.
 Local tests do not require a running Reports service or a real administrator token.
+
+### Suggested variant SKU
+
+New variant drafts suggest `PRODUCT-COLOR-SIZE-UUID` as references are selected.
+A single-word product contributes its first three characters; multiword products
+contribute up to 20 initials. The color contributes three characters, followed by
+the size code and the parent UUID's last three characters. Generated segments are
+uppercase ASCII, with accents and whitespace removed, matching SKU validation.
+Missing usable values leave the suggestion empty. Updating the parent product's
+saved name also updates an untouched suggestion.
+
+The SKU remains editable. Any manual change, including clearing the field, stops
+automatic updates for that draft. Opening a new draft enables suggestions again;
+existing variant SKUs are preserved. The suggestion does not guarantee uniqueness:
+the existing server duplicate-SKU checks and manual correction flow still apply.
 
 ### Administration acceptance
 

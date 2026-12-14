@@ -123,7 +123,7 @@ public sealed class VariantInventoryViewModelTests
         Assert.True(inventoryVm.HasPendingRetryKey);
         Assert.Equal("Reintentar ajuste", inventoryVm.SubmitLabel);
         Assert.Equal(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"), inventoryVm.PendingIdempotencyKey);
-        Assert.Contains("clave de idempotencia", inventoryVm.PendingRetryNotice);
+        Assert.Contains("sin duplicar el movimiento", inventoryVm.PendingRetryNotice);
 
         // Attempt 2 retries unchanged payload -> reuses key #1 and handles Idempotency-Replayed: true.
         await inventoryVm.SubmitAdjustmentCommand.ExecuteAsync();
@@ -133,7 +133,7 @@ public sealed class VariantInventoryViewModelTests
             Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1")
         ], seenKeys);
         Assert.False(inventoryVm.HasPendingRetryKey);
-        Assert.Contains("reproducción idempotente", inventoryVm.SuccessMessage);
+        Assert.Contains("ya estaba registrado", inventoryVm.SuccessMessage);
         Assert.Equal("25", inventoryVm.PhysicalQuantityText);
         Assert.Equal("22", inventoryVm.AvailableQuantityText);
         Assert.Empty(inventoryVm.DeltaText);

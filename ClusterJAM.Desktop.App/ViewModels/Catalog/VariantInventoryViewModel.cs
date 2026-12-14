@@ -182,7 +182,7 @@ public sealed class VariantInventoryViewModel : ValidatableObservableObject, IDi
     public string SubmitLabel => HasPendingRetryKey ? "Reintentar ajuste" : "Aplicar ajuste";
 
     public string PendingRetryNotice => HasPendingRetryKey
-        ? "Se conserva la misma clave de idempotencia para reintentar de forma segura sin duplicar el movimiento."
+        ? "Puedes reintentar este ajuste sin duplicar el movimiento."
         : "";
 
     public string PreviewSummary
@@ -406,8 +406,8 @@ public sealed class VariantInventoryViewModel : ValidatableObservableObject, IDi
             UpdatePreviewProperties();
 
             SuccessMessage = result.IdempotencyReplayed
-                ? $"El ajuste ya había sido registrado previamente (reproducción idempotente). Movimiento v{movement.InventoryVersion} sincronizado."
-                : $"Ajuste aplicado correctamente (versión de inventario #{movement.InventoryVersion}).";
+                ? "El ajuste ya estaba registrado. Se actualizaron las existencias."
+                : "Ajuste aplicado correctamente.";
 
             await RefreshAuthoritativeBalanceSilentlyAsync(selected.Id);
         }

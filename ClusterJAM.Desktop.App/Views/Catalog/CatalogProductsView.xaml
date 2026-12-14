@@ -20,20 +20,20 @@
         </Grid.RowDefinitions>
 
         <!-- Header and action bar -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+        <WrapPanel Grid.Row="0" Margin="0,0,0,16">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,20,10">
                 <TextBlock Text="Productos" FontSize="20" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding ReferencesSummary}" Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="12" Margin="0,4,0,0" />
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Colores y tipos" Command="{Binding ManageReferencesCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Abrir detalle" Command="{Binding OpenDetailCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Nuevo producto" Command="{Binding NewProductCommand}"
                         Style="{StaticResource PrimaryButton}" Margin="0" Padding="14,9" />
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </WrapPanel>
 
         <!-- Local filter controls -->
         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16" Margin="0,0,0,12">
@@ -86,7 +86,7 @@
 
         <!-- Pending cursor pages banner -->
         <Border Grid.Row="2" Background="{StaticResource BrandAccentSoftBrush}"
-                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,12"
                 Visibility="{Binding PendingPagesNotice, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -100,7 +100,7 @@
         <!-- Error and info banners -->
         <StackPanel Grid.Row="3">
             <Border Background="{StaticResource ErrorSurfaceBrush}"
-                    BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                    BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                     Padding="12,10" Margin="0,0,0,12"
                     Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                 <DockPanel LastChildFill="True">
@@ -113,7 +113,7 @@
             </Border>
 
             <Border Background="{StaticResource CardBackgroundBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4"
+                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8"
                     Padding="12,10" Margin="0,0,0,12"
                     Visibility="{Binding InfoMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                 <TextBlock Text="{Binding InfoMessage}" Foreground="{StaticResource TextSecondaryBrush}"
@@ -164,8 +164,6 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-
-                    <DataGridTextColumn Header="ID" Binding="{Binding ShortId}" Width="105" />
                 </DataGrid.Columns>
             </DataGrid>
 

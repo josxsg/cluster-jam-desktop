@@ -32,7 +32,7 @@
 
         <!-- Error banner -->
         <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
-                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,12"
                 Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -46,7 +46,7 @@
 
         <!-- Download status / success banner -->
         <Border Grid.Row="2" Background="{StaticResource BrandAccentSoftBrush}"
-                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,12"
                 Visibility="{Binding StatusMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -138,7 +138,6 @@
                                   Visibility="{Binding HasOriginals, Converter={StaticResource VisibleWhenTrue}}"
                                   AutomationProperties.Name="Archivos originales">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="ID" Binding="{Binding ShortId}" Width="100" />
                                 <DataGridTextColumn Header="Formato" Binding="{Binding FormatLabel}" Width="90" />
                                 <DataGridTextColumn Header="Resolución" Binding="{Binding DimensionsPxText}" Width="140" />
                                 <DataGridTextColumn Header="Tamaño" Binding="{Binding SizeText}" Width="*" />

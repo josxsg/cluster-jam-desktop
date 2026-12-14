@@ -61,7 +61,7 @@ public sealed class GarmentTypeEditorViewModel : CatalogEditorViewModel, IDispos
 
     public bool IsCreateMode => _typeId is null;
 
-    public string FormTitle => IsEditMode ? $"Editar tipo · #{_typeId}" : "Nuevo tipo de prenda";
+    public string FormTitle => IsEditMode ? "Editar tipo" : "Nuevo tipo de prenda";
 
     public string SubmitLabel => IsEditMode ? "Guardar tipo" : "Crear tipo";
 

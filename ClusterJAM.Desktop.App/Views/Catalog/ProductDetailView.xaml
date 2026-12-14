@@ -34,8 +34,6 @@
                                FontSize="12" Margin="0,4,0,0" />
                 </StackPanel>
             </StackPanel>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding ProductId, StringFormat='ID: {0}'}"
-                       Foreground="{StaticResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center" />
         </DockPanel>
 
         <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"

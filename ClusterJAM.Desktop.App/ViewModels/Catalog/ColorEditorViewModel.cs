@@ -87,7 +87,7 @@ public sealed class ColorEditorViewModel : CatalogEditorViewModel, IDisposable
 
     public bool IsCreateMode => _colorId is null;
 
-    public string FormTitle => IsEditMode ? $"Editar color · #{_colorId}" : "Nuevo color";
+    public string FormTitle => IsEditMode ? "Editar color" : "Nuevo color";
 
     public string SubmitLabel => IsEditMode ? "Guardar color" : "Crear color";
 

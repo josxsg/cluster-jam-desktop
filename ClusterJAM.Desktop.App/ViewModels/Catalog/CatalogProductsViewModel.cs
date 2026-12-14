@@ -319,7 +319,7 @@ public sealed class CatalogProductsViewModel : CatalogListViewModel, IDisposable
                 }
             }
         }
-        return $"Tipo #{typeId}";
+        return "Tipo sin nombre";
     }
 
     public void ShowInfo(string message) => InfoMessage = message;

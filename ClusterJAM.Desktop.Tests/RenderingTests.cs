@@ -43,6 +43,8 @@ public sealed class RenderingTests(WpfUiFixture wpf)
     [InlineData("CatalogList", 820, 620)]
     [InlineData("CatalogCreate", 1180, 780)]
     [InlineData("CatalogDetailEditor", 1180, 780)]
+    [InlineData("CatalogDetailVariantCreate", 1180, 780)]
+    [InlineData("CatalogDetailVariantCreate", 820, 620)]
     [InlineData("CatalogDetailVariants", 1180, 780)]
     [InlineData("CatalogDetailVariants", 820, 620)]
     [InlineData("CatalogDetailInventory", 1180, 780)]
@@ -123,6 +125,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                     Assert.Empty(PasswordBinding.GetValue(password));
                 }
 
+                AssertNoTechnicalMetadata(content);
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{screen}-{width}.png", width, height);
             }
@@ -176,10 +179,16 @@ public sealed class RenderingTests(WpfUiFixture wpf)
             {
                 await workspace.OpenCreateProductAsync();
             }
-            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants" or "CatalogDetailInventory" or "CatalogDetailPhotos")
+            else if (scenario is "CatalogDetailEditor" or "CatalogDetailVariants" or "CatalogDetailVariantCreate" or "CatalogDetailInventory" or "CatalogDetailPhotos")
             {
                 await workspace.OpenProductDetailAsync(workspace.Products.FilteredProducts[0].Product);
-                if (scenario == "CatalogDetailVariants" && workspace.ActiveView is ProductDetailViewModel detail)
+                if (scenario == "CatalogDetailVariantCreate" && workspace.ActiveView is ProductDetailViewModel createDetail)
+                {
+                    createDetail.SelectedTabIndex = 1;
+                    await createDetail.Variants.EnsureLoadedAsync();
+                    createDetail.Variants.OpenCreateEditor();
+                }
+                else if (scenario == "CatalogDetailVariants" && workspace.ActiveView is ProductDetailViewModel detail)
                 {
                     detail.SelectedTabIndex = 1;
                     await detail.Variants.EnsureLoadedAsync();
@@ -219,6 +228,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                         Assert.NotNull(FindDescendant<ProductDetailView>(content));
                         Assert.NotNull(FindDescendant<ProductEditorView>(content));
                         break;
+                    case "CatalogDetailVariantCreate":
                     case "CatalogDetailVariants":
                         Assert.NotNull(FindDescendant<ProductDetailView>(content));
                         Assert.NotNull(FindDescendant<ProductVariantsView>(content));
@@ -232,6 +242,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                         Assert.NotNull(FindDescendant<ProductPhotosView>(content));
                         break;
                 }
+                AssertNoTechnicalMetadata(content);
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
             }
@@ -319,6 +330,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 {
                     Assert.NotNull(FindDescendant<OrderDetailView>(content));
                 }
+                AssertNoTechnicalMetadata(content);
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
             }
@@ -368,6 +380,7 @@ public sealed class RenderingTests(WpfUiFixture wpf)
 
                 Assert.NotNull(FindDescendant<AdminShellView>(content));
                 Assert.NotNull(FindDescendant<PrintsWorkspaceView>(content));
+                AssertNoTechnicalMetadata(content);
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
             }
@@ -379,6 +392,54 @@ public sealed class RenderingTests(WpfUiFixture wpf)
         finally
         {
             source.Listeners.Remove(listener);
+        }
+    }
+
+    [Fact]
+    public Task SecondaryWindowRendersWithSharedTheme() => wpf.RunAsync(() =>
+    {
+        var window = AdminDialog.CreateWindow("Vista previa", 460, 280);
+        try
+        {
+            var card = new Border { Child = new TextBlock { Text = "Vista previa del archivo" } };
+            card.SetResourceReference(FrameworkElement.StyleProperty, "CardBorder");
+            window.Content = card;
+            card.Measure(new Size(460, 280));
+            card.Arrange(new Rect(0, 0, 460, 280));
+            card.UpdateLayout();
+            Assert.Equal("Roboto", window.FontFamily.FamilyNames.Values.First());
+            AssertNoTechnicalMetadata(card);
+            SaveScreenshot(card, "SecondaryWindow-460.png", 460, 280);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    private static void AssertNoTechnicalMetadata(DependencyObject root)
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.TryDequeue(out var current))
+        {
+            if (current is TextBlock { Visibility: Visibility.Visible } text)
+            {
+                foreach (var technical in new[] { "ETag", "If-Match", "ID:", "Id =", "Revisión vigente",
+                    "Sesión en memoria", "inactividad", "idempotencia" })
+                {
+                    Assert.DoesNotContain(technical, text.Text, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            if (current is DataGrid grid)
+            {
+                Assert.DoesNotContain(grid.Columns, column => column.Header?.ToString() is "ID" or "Ver." or "Archivo ID");
+            }
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(current); index++)
+            {
+                queue.Enqueue(VisualTreeHelper.GetChild(current, index));
+            }
         }
     }
 

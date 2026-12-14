@@ -56,14 +56,14 @@ public sealed class SessionSecurityTests
     }
 
     [Fact]
-    public async Task IdleTimeoutRevokesSessionAndReturnsToLogin()
+    public async Task SessionRemainsActiveAfterExtendedInactivity()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero));
         var fake = new FakeAuthClient(clock)
         {
             Expiration = clock.GetUtcNow().AddMinutes(45)
         };
-        var service = new AuthenticationService(fake, clock, TimeSpan.FromMinutes(30));
+        var service = new AuthenticationService(fake, clock);
         using var viewModel = new AuthenticationViewModel(service)
         {
             Email = "admin@example.com",
@@ -73,36 +73,29 @@ public sealed class SessionSecurityTests
         await viewModel.SubmitCommand.ExecuteAsync();
         Assert.Equal(AuthScreen.Administration, viewModel.Screen);
 
-        clock.Advance(TimeSpan.FromMinutes(29));
+        clock.Advance(TimeSpan.FromHours(8));
         await viewModel.MaintainSessionAsync();
+
         Assert.Equal(AuthScreen.Administration, viewModel.Screen);
         Assert.True(service.HasActiveSession);
-
-        clock.Advance(TimeSpan.FromMinutes(1));
-        await viewModel.MaintainSessionAsync();
-
-        Assert.Equal(AuthScreen.Login, viewModel.Screen);
-        Assert.True(viewModel.IsError);
-        Assert.Contains("inactividad", viewModel.Message);
-        Assert.Null(service.Identity);
-        Assert.Equal(SessionEndReason.IdleTimeout, service.LastEndReason);
-        Assert.Equal(1, fake.LogoutCount);
-        Assert.Equal(0, fake.RenewalCount);
+        Assert.Equal(SessionEndReason.None, service.LastEndReason);
+        Assert.Equal(0, fake.LogoutCount);
+        Assert.Equal(1, fake.RenewalCount);
+        Assert.Equal("rotated-access-token", await service.GetAccessTokenAsync());
     }
 
     [Fact]
-    public async Task UserActivityResetsIdleTimeoutAndAllowsProactiveRenewal()
+    public async Task ProactiveRenewalWorksWithoutUserActivity()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero));
         var fake = new FakeAuthClient(clock)
         {
             Expiration = clock.GetUtcNow().AddMinutes(40)
         };
-        var service = new AuthenticationService(fake, clock, TimeSpan.FromMinutes(30));
+        var service = new AuthenticationService(fake, clock);
         await service.LoginAsync("admin@example.com", "Password123!");
 
         clock.Advance(TimeSpan.FromMinutes(20));
-        service.RecordActivity();
 
         clock.Advance(TimeSpan.FromMinutes(20));
         await service.MaintainSessionAsync();
@@ -191,6 +184,27 @@ public sealed class SessionSecurityTests
 
         Assert.Null(service.Identity);
         Assert.False(service.HasActiveSession);
+        Assert.Equal(1, fake.LogoutCount);
+    }
+
+    [Fact]
+    public async Task NewProcessSessionStartsAtLoginAfterShutdown()
+    {
+        var fake = new FakeAuthClient();
+        var original = new AuthenticationService(fake);
+        await original.LoginAsync("admin@example.com", "Password123!");
+        Assert.True(original.HasActiveSession);
+
+        await original.LogoutBestEffortAsync(TimeSpan.FromSeconds(1));
+        Assert.False(original.HasActiveSession);
+        Assert.Null(original.Identity);
+
+        var reopened = new AuthenticationService(fake);
+        using var shell = new ShellViewModel(reopened);
+        Assert.True(shell.ShowAuthentication);
+        Assert.Equal(AuthScreen.Login, shell.Authentication.Screen);
+        await Assert.ThrowsAsync<ApiException>(() => reopened.GetAccessTokenAsync());
+        Assert.Equal(1, fake.LoginCount);
         Assert.Equal(1, fake.LogoutCount);
     }
 

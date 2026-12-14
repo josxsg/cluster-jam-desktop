@@ -19,7 +19,6 @@ public static class OrdersErrorMessages
     {
         var message = error.Code switch
         {
-            "SESSION_IDLE_TIMEOUT" => "Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.",
             "SESSION_EXPIRED" or "UNAUTHORIZED" or "INVALID_ACCESS_TOKEN" or "INVALID_REFRESH_TOKEN" =>
                 "Tu sesión terminó. Vuelve a iniciar sesión.",
             "ADMIN_ROLE_REQUIRED" or "FORBIDDEN" or "INVALID_APP_ROLE" =>
@@ -29,7 +28,7 @@ public static class OrdersErrorMessages
             "PRECONDITION_FAILED" =>
                 "El pedido cambió desde que lo abriste. Recarga la versión actual antes de continuar.",
             "PRECONDITION_REQUIRED" =>
-                "Falta la revisión vigente (If-Match) del pedido. Recarga el detalle e intenta de nuevo.",
+                "Actualiza los datos del pedido e intenta de nuevo.",
             "UNPROCESSABLE_ENTITY" or "VALIDATION_ERROR" =>
                 "Revisa los datos ingresados antes de enviar la operación.",
             "ARTIFACT_LINK_EXPIRED" =>
@@ -59,7 +58,7 @@ public static class OrdersErrorMessages
                 412 => "El pedido cambió desde que lo abriste. Recarga la versión actual antes de continuar.",
                 413 => "El archivo de fabricación supera el tamaño máximo permitido.",
                 422 => "Revisa los datos ingresados antes de enviar la operación.",
-                428 => "Falta la revisión vigente (If-Match) del pedido. Recarga el detalle e intenta de nuevo.",
+                428 => "Actualiza los datos del pedido e intenta de nuevo.",
                 429 => "Demasiadas solicitudes en poco tiempo. Espera unos segundos antes de volver a intentar.",
                 >= 500 => "El servicio de Pedidos no está disponible temporalmente. Intenta más tarde.",
                 _ => "No se pudo completar la operación de pedidos. Vuelve a intentarlo."

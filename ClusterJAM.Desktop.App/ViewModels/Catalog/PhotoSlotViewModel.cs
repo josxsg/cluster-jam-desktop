@@ -78,10 +78,6 @@ public sealed class PhotoSlotViewModel : CatalogOperationViewModel, IDisposable
 
     public string ETag => _slot.ETag ?? "";
 
-    public string RevisionLabel => string.IsNullOrWhiteSpace(ETag)
-        ? "Slot sin inicializar (usará If-None-Match: *)"
-        : $"Revisión vigente (ETag): {ETag}";
-
     public string StateBadgeText => State switch
     {
         PhotoSlotState.Active => "Activa",
@@ -421,7 +417,6 @@ public sealed class PhotoSlotViewModel : CatalogOperationViewModel, IDisposable
         _slot = status;
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(ETag));
-        OnPropertyChanged(nameof(RevisionLabel));
         OnPropertyChanged(nameof(StateBadgeText));
         OnPropertyChanged(nameof(StateBadgeBackground));
         OnPropertyChanged(nameof(StateBadgeForeground));

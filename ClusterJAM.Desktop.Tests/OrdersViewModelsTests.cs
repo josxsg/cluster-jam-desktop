@@ -414,7 +414,7 @@ public sealed class OrdersViewModelsTests
         Assert.Equal(System.Windows.Data.Binding.DoNothing, delivery.ConvertBack("x", typeof(string), null, culture));
         Assert.Equal(System.Windows.Data.Binding.DoNothing, shipment.ConvertBack("x", typeof(string), null, culture));
 
-        Assert.Contains("inactividad", OrdersErrorMessages.For(new ApiException("SESSION_IDLE_TIMEOUT", 401)));
+        Assert.Contains("sesión terminó", OrdersErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)));
         Assert.Contains("sesión terminó", OrdersErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)));
         Assert.Contains("administrador", OrdersErrorMessages.For(new ApiException("FORBIDDEN", 403)));
         Assert.Contains("no existe", OrdersErrorMessages.For(new ApiException("NOT_FOUND", 404), OrdersOperation.ReadDetail));

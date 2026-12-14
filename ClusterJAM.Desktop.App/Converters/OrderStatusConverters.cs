@@ -27,25 +27,25 @@ public sealed class OrderStatusToTextConverter : IValueConverter
 public sealed class OrderStatusToBackgroundConverter() :
     StatusBrushConverter(OrderStatusPalette.Background, DefaultBrush, true)
 {
-    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0xF1, 0xF5, 0xF9);
+    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0xF5, 0xEC, 0xE7);
 }
 
 public sealed class OrderStatusToForegroundConverter() :
     StatusBrushConverter(OrderStatusPalette.Foreground, DefaultBrush, true)
 {
-    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0x17, 0x23, 0x38);
+    private static readonly SolidColorBrush DefaultBrush = CreateBrush(0x21, 0x1F, 0x1D);
 }
 
 internal static class OrderStatusPalette
 {
     private static readonly (string Status, uint Background, uint Foreground)[] Colors =
     [
-        (OrderStatus.PendingPayment, 0xFEF3C7, 0x92400E),
-        (OrderStatus.Confirmed, 0xDBEAFE, 0x1E40AF),
-        (OrderStatus.Production, 0xE0E7FF, 0x3730A3),
-        (OrderStatus.Ready, 0xCCFBF1, 0x115E59),
-        (OrderStatus.Delivered, 0xDCFCE7, 0x166534),
-        (OrderStatus.Cancelled, 0xFEE2E2, 0x991B1B)
+        (OrderStatus.PendingPayment, 0xF1E7D8, 0x785D33),
+        (OrderStatus.Confirmed, 0xEAF3FE, 0x1D4E89),
+        (OrderStatus.Production, 0xECE8E3, 0x605B55),
+        (OrderStatus.Ready, 0xEAF6F0, 0x1C725A),
+        (OrderStatus.Delivered, 0xC3E8CF, 0x1C725A),
+        (OrderStatus.Cancelled, 0xFCECEF, 0xB42336)
     ];
 
     internal static readonly FrozenDictionary<string, SolidColorBrush> Background = Colors.ToFrozenDictionary(

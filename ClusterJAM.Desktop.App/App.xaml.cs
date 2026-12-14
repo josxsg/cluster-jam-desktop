@@ -93,9 +93,8 @@ public partial class App : Application
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            MessageBox.Show("No se pudo leer la configuración. Revisa appsettings.json y CLUSTERJAM_API_BASE_URL. "
-                + "Revisa también la CA local, si está configurada.", "Cluster JAM", MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            AdminDialog.ShowMessage("No se pudo abrir Cluster JAM",
+                "No se pudo leer la configuración de conexión. Solicita al responsable que revise la configuración e intenta de nuevo.");
             Shutdown(1);
         }
     }

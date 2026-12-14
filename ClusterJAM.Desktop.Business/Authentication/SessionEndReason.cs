@@ -5,6 +5,5 @@ public enum SessionEndReason
     None,
     ManualLogout,
     SessionExpired,
-    IdleTimeout,
     RoleRestricted
 }

@@ -66,7 +66,7 @@
             </Grid.RowDefinitions>
 
             <!-- Balance KPI cards -->
-            <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,12">
+            <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,12">
                 <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="STOCK FÍSICO" FontSize="11" FontWeight="SemiBold"
@@ -91,27 +91,19 @@
                                    Foreground="{StaticResource BrandAccentBrush}" Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0">
-                    <StackPanel>
-                        <TextBlock Text="VERSIÓN" FontSize="11" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{Binding VersionText}" FontSize="26" FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
             </UniformGrid>
 
             <!-- Error and success banners -->
             <StackPanel Grid.Row="1">
                 <Border Background="{StaticResource ErrorSurfaceBrush}"
-                        BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                        BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                         Padding="12,10" Margin="0,0,0,10"
                         Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                     <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
                                FontSize="13" AutomationProperties.LiveSetting="Polite" />
                 </Border>
                 <Border Background="{StaticResource BrandAccentSoftBrush}"
-                        BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                        BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                         Padding="12,10" Margin="0,0,0,10"
                         Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                     <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
@@ -137,7 +129,7 @@
                                        Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,12" />
 
                             <Border Background="{StaticResource BrandAccentSoftBrush}"
-                                    BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                    BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                                     Padding="10" Margin="0,0,0,12"
                                     Visibility="{Binding PendingRetryNotice, Converter={StaticResource VisibleWhenNotEmpty}}">
                                 <TextBlock Text="{Binding PendingRetryNotice}" FontSize="12"
@@ -157,7 +149,7 @@
                                            Text="{Binding ElementName=InventoryDeltaInput, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
                                            Visibility="{Binding ElementName=InventoryDeltaInput, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
 
-                                <Border CornerRadius="4" BorderThickness="1" Padding="10" Margin="0,4,0,10"
+                                <Border CornerRadius="8" BorderThickness="1" Padding="10" Margin="0,4,0,10"
                                         Visibility="{Binding PreviewSummary, Converter={StaticResource VisibleWhenNotEmpty}}">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -224,7 +216,6 @@
                               Visibility="{Binding ShowEmptyMovements, Converter={StaticResource VisibleWhenFalse}}"
                               AutomationProperties.Name="Historial de movimientos de inventario">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Ver." Binding="{Binding VersionLabel}" Width="58" />
                             <DataGridTextColumn Header="Tipo" Binding="{Binding TypeLabel}" Width="125" />
                             <DataGridTemplateColumn Header="Delta" Width="76">
                                 <DataGridTemplateColumn.CellTemplate>

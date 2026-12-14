@@ -36,29 +36,16 @@ public sealed class WpfPhotoInteractionService : IPhotoInteractionService
 
     public bool ConfirmRetirePhoto(string sideLabel, string colorName)
     {
-        var result = MessageBox.Show(
+        return AdminDialog.Confirm("Retirar fotografía",
             $"¿Deseas retirar la fotografía {sideLabel} del color «{colorName}»? "
-            + "La imagen dejará de estar activa en el catálogo hasta que subas una nueva.",
-            "Retirar fotografía",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        return result == MessageBoxResult.Yes;
+            + "La imagen dejará de estar activa en el catálogo hasta que subas una nueva.");
     }
 
     public void ShowFullImage(string title, BitmapSource image)
     {
-        var viewer = new Window
-        {
-            Title = title,
-            Width = 900,
-            Height = 720,
-            MinWidth = 520,
-            MinHeight = 420,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Application.Current?.MainWindow,
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x25, 0x36))
-        };
+        var viewer = AdminDialog.CreateWindow(title, 900, 720);
+        viewer.MinWidth = 520;
+        viewer.MinHeight = 420;
 
         var root = new Grid { Margin = new Thickness(16) };
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -87,6 +74,7 @@ public sealed class WpfPhotoInteractionService : IPhotoInteractionService
             HorizontalAlignment = HorizontalAlignment.Right,
             IsCancel = true
         };
+        closeButton.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
         closeButton.Click += (_, _) => viewer.Close();
         Grid.SetRow(closeButton, 1);
         root.Children.Add(closeButton);

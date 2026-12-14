@@ -31,7 +31,7 @@
 
         <!-- Error banner -->
         <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
-                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,12"
                 Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -54,7 +54,7 @@
             <StackPanel Margin="0,0,8,0">
                 <!-- Pending notice -->
                 <Border Background="{StaticResource BrandAccentSoftBrush}"
-                        BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                        BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                         Padding="12,10" Margin="0,0,0,12"
                         Visibility="{Binding PendingFlagsNotice, Converter={StaticResource VisibleWhenNotEmpty}}">
                     <TextBlock Text="{Binding PendingFlagsNotice}" Foreground="{StaticResource TextPrimaryBrush}"
@@ -80,9 +80,6 @@
                                                Foreground="{Binding Order.Status, Converter={StaticResource OrderStatusToForeground}}"
                                                FontSize="13" FontWeight="SemiBold" />
                                 </Border>
-                                <TextBlock Text="{Binding Order.Version, StringFormat=Versión {0}}"
-                                           Foreground="{StaticResource TextMutedBrush}" FontSize="12"
-                                           VerticalAlignment="Center" Margin="12,0,0,0" />
                             </StackPanel>
 
                             <Grid>
@@ -186,7 +183,7 @@
 
                         <!-- Success banner -->
                         <Border Background="{StaticResource BrandAccentSoftBrush}"
-                                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="12,10" Margin="0,0,0,12"
                                 Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                             <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
@@ -195,11 +192,11 @@
 
                         <!-- Stale ETag banner -->
                         <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="12,10" Margin="0,0,0,12"
                                 Visibility="{Binding ShowStaleBanner, Converter={StaticResource VisibleWhenTrue}}">
                             <DockPanel LastChildFill="True">
-                                <Button DockPanel.Dock="Right" Content="Recargar versión actual"
+                                <Button DockPanel.Dock="Right" Content="Recargar datos actuales"
                                         Command="{Binding ReloadCommand}" Style="{StaticResource DangerButton}"
                                         Padding="12,6" Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" />
                                 <TextBlock Text="Este pedido fue actualizado en el servidor. Recarga la versión vigente antes de volver a intentar."

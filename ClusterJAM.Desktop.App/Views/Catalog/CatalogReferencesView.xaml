@@ -33,7 +33,7 @@
 
         <!-- Error banner -->
         <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
-                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,10"
                 Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -91,7 +91,6 @@
                                   MouseDoubleClick="OnColorDoubleClick"
                                   AutomationProperties.Name="Tabla de colores">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="70" />
                                 <DataGridTemplateColumn Header="Color" Width="2*">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -121,29 +120,25 @@
                                                 Padding="8,4" FontSize="12" Margin="0" />
                                     </DockPanel>
 
-                                    <TextBlock Text="{Binding RevisionLabel}" FontSize="11"
-                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"
-                                               Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}" />
-
                                     <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
                                                  Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}" />
 
                                     <!-- Stale ETag banner -->
                                     <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                             Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
                                         <StackPanel>
                                             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
                                                        FontSize="12" Margin="0,0,0,8" />
-                                            <Button Content="Recargar versión actual" Command="{Binding ReloadCurrentCommand}"
+                                            <Button Content="Recargar datos actuales" Command="{Binding ReloadCurrentCommand}"
                                                     Style="{StaticResource DangerButton}" Padding="10,6" FontSize="12" Margin="0" />
                                         </StackPanel>
                                     </Border>
 
                                     <!-- General error banner -->
                                     <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                             Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
                                         <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
@@ -152,7 +147,7 @@
 
                                     <!-- Success banner -->
                                     <Border Background="{StaticResource BrandAccentSoftBrush}"
-                                            BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                            BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                                             Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                                         <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
@@ -176,7 +171,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0" Width="38" Height="38" CornerRadius="4"
+                                            <Border Grid.Column="0" Width="38" Height="38" CornerRadius="8"
                                                     BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1"
                                                     Background="{Binding PreviewHex, Converter={StaticResource HexToBrush}}"
                                                     Margin="0,0,10,0" VerticalAlignment="Center"
@@ -215,7 +210,7 @@
 
                                     <Button Content="{Binding SubmitLabel}" Command="{Binding SaveCommand}"
                                             Style="{StaticResource PrimaryButton}" Margin="0,10,0,6" />
-                                    <Button Content="Recargar revisión" Command="{Binding ReloadCurrentCommand}"
+                                    <Button Content="Recargar datos" Command="{Binding ReloadCurrentCommand}"
                                             Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}"
                                             Margin="0" FontSize="13" Padding="10,8" />
                                 </StackPanel>
@@ -264,7 +259,6 @@
                                   MouseDoubleClick="OnTypeDoubleClick"
                                   AutomationProperties.Name="Tabla de tipos de prenda">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="70" />
                                 <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" Width="*" />
                             </DataGrid.Columns>
                         </DataGrid>
@@ -281,29 +275,25 @@
                                                 Padding="8,4" FontSize="12" Margin="0" />
                                     </DockPanel>
 
-                                    <TextBlock Text="{Binding RevisionLabel}" FontSize="11"
-                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"
-                                               Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}" />
-
                                     <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
                                                  Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}" />
 
                                     <!-- Stale ETag banner -->
                                     <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                             Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
                                         <StackPanel>
                                             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
                                                        FontSize="12" Margin="0,0,0,8" />
-                                            <Button Content="Recargar versión actual" Command="{Binding ReloadCurrentCommand}"
+                                            <Button Content="Recargar datos actuales" Command="{Binding ReloadCurrentCommand}"
                                                     Style="{StaticResource DangerButton}" Padding="10,6" FontSize="12" Margin="0" />
                                         </StackPanel>
                                     </Border>
 
                                     <!-- General error banner -->
                                     <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                             Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
                                         <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
@@ -312,7 +302,7 @@
 
                                     <!-- Success banner -->
                                     <Border Background="{StaticResource BrandAccentSoftBrush}"
-                                            BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                            BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                                             Padding="10" Margin="0,0,0,10"
                                             Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                                         <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
@@ -334,7 +324,7 @@
 
                                     <Button Content="{Binding SubmitLabel}" Command="{Binding SaveCommand}"
                                             Style="{StaticResource PrimaryButton}" Margin="0,12,0,6" />
-                                    <Button Content="Recargar revisión" Command="{Binding ReloadCurrentCommand}"
+                                    <Button Content="Recargar datos" Command="{Binding ReloadCurrentCommand}"
                                             Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}"
                                             Margin="0" FontSize="13" Padding="10,8" />
                                 </StackPanel>

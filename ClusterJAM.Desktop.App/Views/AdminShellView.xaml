@@ -43,12 +43,12 @@
     </UserControl.Resources>
     <Grid Background="{StaticResource SurfaceBackgroundBrush}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="220" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Administrative navigation sidebar -->
-        <Border Background="{StaticResource BrandNavyBrush}" Padding="22,28">
+        <Border Background="{StaticResource SidebarBackgroundBrush}" Padding="16,24">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -57,85 +57,109 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel>
-                    <TextBlock Text="CLUSTER JAM" FontSize="23" FontWeight="Bold" Foreground="White" />
-                    <TextBlock Text="ADMINISTRACIÓN" Margin="0,6,0,0" Foreground="{StaticResource BrandMintBrush}" FontSize="11" />
+                    <TextBlock Text="CLUSTER JAM" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="ADMINISTRACIÓN" Margin="0,6,0,0" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" />
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Margin="0,32,0,0">
                     <TextBlock Text="MÓDULOS" FontSize="11" FontWeight="SemiBold"
-                               Foreground="{StaticResource BrandSubtleOnDarkBrush}" Margin="0,0,0,12" />
-                    <Button Content="Catálogo"
+                               Foreground="{StaticResource SidebarMutedBrush}" Margin="0,0,0,12" />
+                    <Button
                             Style="{StaticResource SidebarNavButton}"
                             Tag="{Binding CatalogNavTag}"
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Catalog"
-                            AutomationProperties.Name="Módulo Catálogo" />
-                    <Button Content="Pedidos"
+                            AutomationProperties.Name="Módulo Catálogo">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Catálogo" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button
                             Style="{StaticResource SidebarNavButton}"
                             Tag="{Binding OrdersNavTag}"
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Orders"
                             Visibility="{Binding HasOrdersModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Pedidos" />
-                    <Button Content="Estampados"
+                            AutomationProperties.Name="Módulo Pedidos">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Pedidos" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button
                             Style="{StaticResource SidebarNavButton}"
                             Tag="{Binding PrintsNavTag}"
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Prints"
                             Visibility="{Binding HasPrintsModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Estampados" />
-                    <Button Content="Plantillas y zonas"
+                            AutomationProperties.Name="Módulo Estampados">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Estampados" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button
                             Style="{StaticResource SidebarNavButton}"
                             Tag="{Binding TemplatesNavTag}"
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Templates"
                             Visibility="{Binding HasTemplatesModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Plantillas y zonas" />
-                    <Button Content="Reportes"
+                            AutomationProperties.Name="Módulo Plantillas y zonas">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE81E;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Plantillas y zonas" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button
                             Style="{StaticResource SidebarNavButton}"
                             Tag="{Binding ReportsNavTag}"
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Reports"
                             Visibility="{Binding HasReportsModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Reportes" />
-                    <Button Content="Resumen"
+                            AutomationProperties.Name="Módulo Reportes">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Reportes" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button
                             Style="{StaticResource SidebarNavButton}"
                             Tag="{Binding DashboardNavTag}"
                             Command="{Binding SelectModuleCommand}"
                             CommandParameter="Dashboard"
                             Visibility="{Binding HasDashboardModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Resumen" />
+                            AutomationProperties.Name="Módulo Resumen">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE80A;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Resumen" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
-                <Border Grid.Row="2" Background="{StaticResource BrandNavySurfaceBrush}"
-                        BorderBrush="{StaticResource BrandNavyBorderBrush}" BorderThickness="1"
-                        CornerRadius="4" Padding="14">
+                <Border Grid.Row="2" Background="{StaticResource CardBackgroundBrush}"
+                        BorderBrush="{StaticResource SidebarBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="14">
                     <StackPanel>
                         <TextBlock Text="Administrador" FontSize="11" FontWeight="SemiBold"
-                                   Foreground="{StaticResource BrandMintBrush}" />
-                        <TextBlock Text="{Binding SignedInEmail}" Foreground="White" FontSize="13"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding SignedInEmail}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13"
                                    FontWeight="SemiBold" Margin="0,4,0,12" TextTrimming="CharacterEllipsis" />
-                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
-                                     Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}"
-                                     AutomationProperties.Name="Verificando sesión" />
                         <TextBlock Text="{Binding StatusMessage}" FontSize="12" Margin="0,0,0,10"
                                    Visibility="{Binding StatusMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
                                    AutomationProperties.LiveSetting="Polite">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextWrapping" Value="Wrap" />
-                                    <Setter Property="Foreground" Value="{StaticResource BrandMintBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsStatusError}" Value="True">
-                                            <Setter Property="Foreground" Value="#FCA5A5" />
+                                            <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <Button Content="Verificar sesión y permisos"
-                                Command="{Binding CheckSessionCommand}"
-                                Style="{StaticResource SidebarSecondaryButton}" />
                         <Button Content="Cerrar sesión"
                                 Command="{Binding LogoutCommand}"
                                 Style="{StaticResource PrimaryButton}"
@@ -152,19 +176,15 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Border Background="{StaticResource CardBackgroundBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
-                    Padding="28,18">
+            <Border Background="Transparent"
+                    Padding="24,16">
                 <DockPanel LastChildFill="False">
-                    <TextBlock Text="{Binding ActiveSectionTitle}" FontSize="22" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding ActiveSectionTitle}" FontSize="16" FontWeight="SemiBold"
                                VerticalAlignment="Center" DockPanel.Dock="Left" />
-                    <TextBlock Text="Sesión en memoria · Cierre automático por 30 min de inactividad"
-                               Foreground="{StaticResource TextMutedBrush}" FontSize="12"
-                               VerticalAlignment="Center" DockPanel.Dock="Right" />
                 </DockPanel>
             </Border>
 
-            <ContentControl Grid.Row="1" Content="{Binding ActiveWorkspace}" Margin="28,24" />
+            <ContentControl Grid.Row="1" Content="{Binding ActiveWorkspace}" Margin="24,16" />
         </Grid>
     </Grid>
 </UserControl>

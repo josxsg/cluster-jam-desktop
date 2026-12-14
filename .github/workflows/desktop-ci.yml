@@ -110,6 +110,7 @@ jobs:
                   /d:sonar.host.url=https://sonarcloud.io
                   /d:sonar.token="$env:SONAR_TOKEN"
                   /d:sonar.scanner.scanAll=false
+                  /d:sonar.exclusions=**/Assets/Fonts/*.ttf
                   /d:sonar.cs.opencover.reportsPaths=artifacts/sonar-coverage/coverage.opencover.xml
                   /d:sonar.cs.vstest.reportsPaths=artifacts/sonar-results/**/*.trx
                   /d:sonar.qualitygate.wait=true /d:sonar.qualitygate.timeout=300

@@ -107,7 +107,7 @@ public sealed class OrderLineManufacturingViewModel : ObservableObject, IDisposa
     public bool HasPreviews => Previews.Count > 0;
 
     public string DesignSummary => Manufacturing is not null
-        ? $"Diseño v{Manufacturing.DesignVersion} · Revisión {ShortRevision(Manufacturing.DesignRevision)} · "
+        ? $"Diseño v{Manufacturing.DesignVersion} · "
             + $"{Applications.Count} aplicación(es) · {Originals.Count} original(es) · {Previews.Count} vista(s) previa(s)"
         : "";
 

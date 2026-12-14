@@ -22,16 +22,13 @@
                             </Border>
                         </DockPanel>
 
-                        <TextBlock Text="{Binding RevisionLabel}" Foreground="{StaticResource TextMutedBrush}"
-                                   FontSize="11" Margin="0,0,0,8" TextWrapping="Wrap" />
-
                         <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,8"
                                      Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}"
                                      AutomationProperties.Name="Procesando fotografía" />
 
                         <!-- Stale 412/428 conflict banner -->
                         <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="10" Margin="0,0,0,8"
                                 Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
                             <DockPanel LastChildFill="True">
@@ -45,7 +42,7 @@
 
                         <!-- General error banner -->
                         <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="10" Margin="0,0,0,8"
                                 Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
                             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
@@ -54,7 +51,7 @@
 
                         <!-- Success banner -->
                         <Border Background="{StaticResource BrandAccentSoftBrush}"
-                                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="10" Margin="0,0,0,8"
                                 Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                             <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
@@ -64,7 +61,7 @@
 
                         <!-- Preview viewport -->
                         <Border Height="240" Background="{StaticResource SurfaceBackgroundBrush}"
-                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8"
                                 Margin="0,4,0,14">
                             <Grid>
                                 <Image Source="{Binding ThumbnailImage}" Stretch="Uniform" Margin="8"

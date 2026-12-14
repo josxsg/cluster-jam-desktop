@@ -34,24 +34,24 @@
                          AutomationProperties.Name="Cargando estampados" />
 
             <Border Background="{StaticResource ErrorSurfaceBrush}" BorderBrush="{StaticResource ErrorBorderBrush}"
-                    BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,12"
+                    BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12"
                     Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                 <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
                            FontSize="13" AutomationProperties.LiveSetting="Polite" />
             </Border>
 
-            <Border Background="{StaticResource BrandAccentSoftBrush}" BorderBrush="{StaticResource BrandMintBrush}"
-                    BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,12"
+            <Border Background="{StaticResource BrandAccentSoftBrush}" BorderBrush="{StaticResource SuccessBorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12"
                     Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                 <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
                            FontSize="13" AutomationProperties.LiveSetting="Polite" />
             </Border>
 
-            <Border Background="#FFFBEB" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="4"
+            <Border Background="{StaticResource InputBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="8"
                     Padding="14,10" Margin="0,0,0,12"
                     Visibility="{Binding ShowStaleBanner, Converter={StaticResource VisibleWhenTrue}}">
                 <DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#92400E" FontSize="13"
+                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"
                                Text="El estampado cambió en el servidor. Recarga el detalle para obtener la versión vigente." />
                     <Button DockPanel.Dock="Right" Content="Recargar detalle" Margin="12,0,0,0"
                             Command="{Binding ReloadDetailCommand}" />
@@ -152,7 +152,7 @@
                             </StackPanel>
                         </DockPanel>
 
-                        <Border Background="{StaticResource SurfaceBackgroundBrush}" CornerRadius="4" Padding="16"
+                        <Border Background="{StaticResource SurfaceBackgroundBrush}" CornerRadius="8" Padding="16"
                                 Margin="0,8,0,12"
                                 Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenTrue}}">
                             <StackPanel>
@@ -211,7 +211,7 @@
                             <!-- Miniatura de la versión seleccionada -->
                             <Border Background="{StaticResource SurfaceBackgroundBrush}"
                                     BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1"
-                                    CornerRadius="4" Padding="12" Margin="0,0,0,14">
+                                    CornerRadius="8" Padding="12" Margin="0,0,0,14">
                                 <StackPanel>
                                     <DockPanel LastChildFill="False" Margin="0,0,0,8">
                                         <TextBlock DockPanel.Dock="Left" Text="Vista previa (miniatura)"
@@ -271,14 +271,13 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Versión" Binding="{Binding VersionLabel}" Width="*" />
                                     <DataGridTextColumn Header="Recargo" Binding="{Binding SurchargeDisplay}" Width="125" />
-                                    <DataGridTextColumn Header="Archivo" Binding="{Binding FileIdShort}" Width="90" />
                                 </DataGrid.Columns>
                             </DataGrid>
 
                             <!-- Publicar nueva versión (inmutable) -->
                             <Border Background="{StaticResource SurfaceBackgroundBrush}"
                                     BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1"
-                                    CornerRadius="4" Padding="14">
+                                    CornerRadius="8" Padding="14">
                                 <StackPanel>
                                     <TextBlock Text="Publicar nueva versión" FontSize="14" FontWeight="SemiBold"
                                                Margin="0,0,0,4" />
