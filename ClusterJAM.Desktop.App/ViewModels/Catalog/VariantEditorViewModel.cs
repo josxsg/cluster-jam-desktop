@@ -120,10 +120,11 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
         get => _sku;
         set
         {
-            if (_sku != value)
+            if (SetProperty(ref _sku, value))
             {
                 _skuManuallyEdited = true;
-                SetSku(value);
+                ClearErrors(nameof(Sku));
+                SuccessMessage = "";
             }
         }
     }

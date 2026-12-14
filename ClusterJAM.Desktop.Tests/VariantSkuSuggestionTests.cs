@@ -83,6 +83,40 @@ public sealed class VariantSkuSuggestionTests
     }
 
     [Fact]
+    public void UnchangedBindingValueDoesNotDisableSuggestions()
+    {
+        using var editor = CreateEditor();
+        editor.Sku = editor.Sku;
+        editor.SelectedColor = References.Colors[1];
+
+        Assert.Equal("CB-ROJ-S-A12", editor.Sku);
+    }
+
+    [Fact]
+    public void OversizedSizeCodeDoesNotProduceAnUnsubmittableSuggestion()
+    {
+        using var editor = CreateEditor(references: References with
+        {
+            Sizes = [new CatalogSizeRef(1, new string('X', 60), 1)]
+        });
+        Assert.Empty(editor.Sku);
+
+        editor.SelectedSize = References.Sizes[0];
+        Assert.Equal("CB-BLA-S-A12", editor.Sku);
+    }
+
+    [Fact]
+    public void DisposedDraftIgnoresLateSelectionChanges()
+    {
+        using var editor = CreateEditor();
+        editor.Dispose();
+        editor.SelectedColor = References.Colors[1];
+        editor.SelectedSize = References.Sizes[1];
+
+        Assert.Equal("CB-BLA-S-A12", editor.Sku);
+    }
+
+    [Fact]
     public void MissingReferencesDoNotSuggestIncompleteSkuAndLongNamesUseTwentyInitials()
     {
         using var noColors = CreateEditor(references: References with
