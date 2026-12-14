@@ -13,7 +13,7 @@ namespace ClusterJAM.Desktop.Tests;
 public sealed class ProductPhotosViewModelTests(WpfUiFixture wpf)
 {
     [Fact]
-    public Task ColorOptionsPrioritizeColorsUsedByProductVariantsAndLoadInitialSlots() => wpf.RunAsync(async () =>
+    public Task ColorOptionsOnlyIncludeColorsUsedByProductVariantsAndLoadInitialSlots() => wpf.RunAsync(async () =>
     {
         var fake = new FakeCatalogClient
         {
@@ -42,11 +42,11 @@ public sealed class ProductPhotosViewModelTests(WpfUiFixture wpf)
 
         await vm.EnsureInitializedAsync();
 
-        // Negro is used by a variant so it must appear first and be selected automatically.
-        Assert.Equal(3, vm.Colors.Count);
+        // Only Negro has a variant; unrelated reference colors must not be offered.
+        Assert.Single(vm.Colors);
         Assert.Equal(2, vm.Colors[0].ColorId);
         Assert.True(vm.Colors[0].UsedByVariants);
-        Assert.Contains("variantes", vm.Colors[0].DisplayLabel);
+        Assert.Equal("Negro", vm.Colors[0].DisplayLabel);
         Assert.Equal(2, vm.SelectedColor?.ColorId);
 
         // FRONT is active with decoded thumbnail; BACK is empty (404) and never requests signed links.
@@ -61,6 +61,66 @@ public sealed class ProductPhotosViewModelTests(WpfUiFixture wpf)
         Assert.False(vm.BackSlot.CanRetire);
         Assert.False(vm.BackSlot.CanViewFull);
         Assert.Equal(1, fake.CreatePhotoLinksCallCount);
+    });
+
+    [Fact]
+    public Task NoVariantsDisablesPhotoActionsAndAddingAColorMakesItAvailable() => wpf.RunAsync(async () =>
+    {
+        var fake = new FakeCatalogClient
+        {
+            TrackPhotosBySlot = true,
+            ListVariantsHandler = (_, _, _) => new PagedResult<CatalogVariant>([], null)
+        };
+        var service = new CatalogService(fake, new FakeMediaDownloader());
+        using var variants = new ProductVariantsViewModel(service, FakeCatalogClient.ProductId, fake.References);
+        using var vm = new ProductPhotosViewModel(service, FakeCatalogClient.ProductId, fake.References, variants,
+            new FakePhotoInteractionService());
+
+        await vm.EnsureInitializedAsync();
+
+        Assert.Empty(vm.Colors);
+        Assert.Null(vm.SelectedColor);
+        Assert.True(vm.HasNoColors);
+        Assert.False(vm.FrontSlot.UploadCommand.CanExecute(null));
+        Assert.False(vm.BackSlot.UploadCommand.CanExecute(null));
+
+        fake.ListVariantsHandler = (productId, _, _) => new PagedResult<CatalogVariant>(
+            [new CatalogVariant(FakeCatalogClient.VariantId, productId, 1, 1, "CORE-S-BLK", 24950, "MXN", CatalogStatus.Draft)], null);
+        await variants.LoadInitialAsync();
+
+        Assert.Single(vm.Colors);
+        Assert.Equal(1, vm.SelectedColor?.ColorId);
+        Assert.True(vm.FrontSlot.UploadCommand.CanExecute(null));
+
+        fake.ListVariantsHandler = (_, _, _) => new PagedResult<CatalogVariant>([], null);
+        await variants.LoadInitialAsync();
+
+        Assert.Null(vm.SelectedColor);
+        Assert.False(vm.FrontSlot.UploadCommand.CanExecute(null));
+        Assert.False(vm.BackSlot.UploadCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task PhotoColorsIncludeVariantsFromLaterPages() => wpf.RunAsync(async () =>
+    {
+        var cursor = Guid.NewGuid();
+        var fake = new FakeCatalogClient
+        {
+            TrackPhotosBySlot = true,
+            ListVariantsHandler = (productId, _, after) => new PagedResult<CatalogVariant>(
+                after is null ? [] : [new CatalogVariant(FakeCatalogClient.VariantId, productId, 1, 1,
+                    "CORE-S-BLK", 24950, "MXN", CatalogStatus.Draft)], after is null ? cursor : null)
+        };
+        var service = new CatalogService(fake, new FakeMediaDownloader());
+        using var variants = new ProductVariantsViewModel(service, FakeCatalogClient.ProductId, fake.References);
+        using var vm = new ProductPhotosViewModel(service, FakeCatalogClient.ProductId, fake.References, variants,
+            new FakePhotoInteractionService());
+
+        await vm.EnsureInitializedAsync();
+
+        Assert.Single(vm.Colors);
+        Assert.Equal(1, vm.SelectedColor?.ColorId);
+        Assert.False(variants.HasMorePages);
     });
 
     [Fact]

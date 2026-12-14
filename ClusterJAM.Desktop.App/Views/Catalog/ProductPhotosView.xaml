@@ -114,6 +114,7 @@
                                Padding="0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                         <ComboBox x:Name="PhotoColorCombo"
                                   ItemsSource="{Binding Colors}"
+                                  IsEnabled="{Binding HasColors}"
                                   SelectedItem="{Binding SelectedColor}"
                                   Margin="0,4,0,0"
                                   AutomationProperties.Name="Seleccionar color para fotografías">
@@ -131,6 +132,9 @@
                         </ComboBox>
                     </StackPanel>
                 </DockPanel>
+                <TextBlock Text="Crea una variante del producto para habilitar las fotografías de su color."
+                           Visibility="{Binding HasNoColors, Converter={StaticResource VisibleWhenTrue}}"
+                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,0" />
                 <TextBlock Text="Requisitos: PNG o JPEG · máx. 10 MB · máx. 8192 px por lado · máx. 16 MP. Las URLs firmadas expiran a los 60 s y se renuevan automáticamente al abrir la vista completa."
                            Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,8,0,0" />
             </StackPanel>
