@@ -8,7 +8,7 @@ namespace ClusterJAM.Desktop.App.ViewModels.Catalog;
 
 public sealed record PhotoColorOption(int ColorId, string Name, string Hex, bool UsedByVariants)
 {
-    public string DisplayLabel => UsedByVariants ? $"{Name} (en variantes)" : Name;
+    public string DisplayLabel => Name;
 
     public override string ToString() => DisplayLabel;
 }
@@ -46,6 +46,10 @@ public sealed class ProductPhotosViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<PhotoColorOption> Colors { get; } = [];
+
+    public bool HasColors => Colors.Count > 0;
+
+    public bool HasNoColors => !HasColors;
 
     public PhotoSlotViewModel FrontSlot
     {
@@ -85,6 +89,10 @@ public sealed class ProductPhotosViewModel : ObservableObject, IDisposable
             return;
         }
         await _variants.EnsureLoadedAsync();
+        while (_variants.HasMorePages && string.IsNullOrEmpty(_variants.ErrorMessage))
+        {
+            await _variants.LoadMoreAsync();
+        }
         RebuildColorOptions(preferFirstVariantColor: true);
         _hasInitialized = true;
         if (SelectedColor is null && Colors.Count > 0)
@@ -125,11 +133,12 @@ public sealed class ProductPhotosViewModel : ObservableObject, IDisposable
         var previousColorId = preferFirstVariantColor ? (int?)null : SelectedColor?.ColorId;
 
         var ordered = _references.Colors
-            .Select(color => new PhotoColorOption(color.Id, color.Name, color.Hex, variantColorIds.Contains(color.Id)))
-            .OrderByDescending(option => option.UsedByVariants)
-            .ThenBy(option => option.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(color => variantColorIds.Contains(color.Id))
+            .Select(color => new PhotoColorOption(color.Id, color.Name, color.Hex, true))
+            .OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        var oldColorId = SelectedColor?.ColorId;
         _suppressSelectionAutoLoad = true;
         try
         {
@@ -145,6 +154,17 @@ public sealed class ProductPhotosViewModel : ObservableObject, IDisposable
         finally
         {
             _suppressSelectionAutoLoad = false;
+        }
+        OnPropertyChanged(nameof(HasColors));
+        OnPropertyChanged(nameof(HasNoColors));
+        if (SelectedColor is null)
+        {
+            FrontSlot.ClearColor();
+            BackSlot.ClearColor();
+        }
+        else if (_hasInitialized && oldColorId != SelectedColor.ColorId)
+        {
+            _ = LoadSlotsForColorAsync(SelectedColor);
         }
     }
 

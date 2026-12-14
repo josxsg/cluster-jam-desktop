@@ -132,6 +132,19 @@ public sealed class PhotoSlotViewModel : CatalogOperationViewModel, IDisposable
 
 
 
+    public void ClearColor()
+    {
+        ResetSlotCancellation();
+        _colorId = 0;
+        _colorName = "";
+        _cachedLinks = null;
+        ThumbnailImage = null;
+        ErrorMessage = "";
+        SuccessMessage = "";
+        IsStaleConflict = false;
+        ApplySlot(new PhotoSlotStatus(PhotoSlotState.Empty, null, null));
+    }
+
     public async Task LoadForColorAsync(int colorId, string colorName)
     {
         if (_disposed)
