@@ -231,7 +231,7 @@ public sealed class OrderManufacturingTests
                 100m,
                 FakeOrdersClient.OriginalArtifactId),
             Original: null);
-        Assert.StartsWith("Original 12121212", orphanApp.OriginalSummary, StringComparison.Ordinal);
+        Assert.Equal("Original sin información", orphanApp.OriginalSummary);
         var orphanArtifact = orphanApp.ToArtifactRow();
         Assert.Equal("—", orphanArtifact.DimensionsPxText);
         Assert.Equal("—", orphanArtifact.SizeText);

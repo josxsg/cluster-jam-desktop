@@ -110,10 +110,6 @@ public sealed class ShellAndValidationTests
         Assert.Equal("Active", shell.CatalogNavTag);
         Assert.Equal("Catálogo", shell.ActiveSectionTitle);
 
-        await shell.CheckSessionCommand.ExecuteAsync();
-        Assert.False(shell.IsStatusError);
-        Assert.Contains("verificados", shell.StatusMessage);
-
         await shell.LogoutCommand.ExecuteAsync();
         Assert.False(shell.IsAuthenticatedAdmin);
         Assert.True(shell.ShowAuthentication);
@@ -180,12 +176,12 @@ public sealed class ShellAndValidationTests
     }
 
     [Fact]
-    public async Task ShellIdleTimeoutResetsWorkspaceAndShowsInactivityNoticeOnLogin()
+    public async Task ShellRemainsAuthenticatedWithoutUserActivity()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 11, 27, 14, 0, 0, TimeSpan.Zero));
         var fake = new FakeAuthClient(clock) { Expiration = clock.GetUtcNow().AddMinutes(45) };
         var workspace = new CatalogModulePlaceholderViewModel();
-        var service = new AuthenticationService(fake, clock, TimeSpan.FromMinutes(30));
+        var service = new AuthenticationService(fake, clock);
         using var shell = new ShellViewModel(service, workspace);
 
         shell.Authentication.Email = "admin@example.com";
@@ -193,15 +189,15 @@ public sealed class ShellAndValidationTests
         await shell.Authentication.SubmitCommand.ExecuteAsync();
         Assert.True(shell.IsAuthenticatedAdmin);
 
-        clock.Advance(TimeSpan.FromMinutes(30));
+        clock.Advance(TimeSpan.FromHours(8));
         await shell.MaintainSessionAsync();
 
-        Assert.False(shell.IsAuthenticatedAdmin);
-        Assert.True(shell.ShowAuthentication);
-        Assert.Equal(1, workspace.SessionResets);
-        Assert.Equal(AuthScreen.Login, shell.Authentication.Screen);
-        Assert.True(shell.Authentication.IsError);
-        Assert.Contains("inactividad", shell.Authentication.Message);
+        Assert.True(shell.IsAuthenticatedAdmin);
+        Assert.False(shell.ShowAuthentication);
+        Assert.Equal(0, workspace.SessionResets);
+        Assert.Equal(AuthScreen.Administration, shell.Authentication.Screen);
+        Assert.False(shell.Authentication.IsError);
+        Assert.Equal(1, fake.RenewalCount);
     }
 
     [Fact]
@@ -226,7 +222,8 @@ public sealed class ShellAndValidationTests
 
         fake.Failure = null;
         fake.Role = "cliente";
-        await shell.CheckSessionCommand.ExecuteAsync();
+        service.ClearTransientRenewalFailure();
+        await shell.MaintainSessionAsync();
         Assert.False(shell.IsAuthenticatedAdmin);
         Assert.True(shell.ShowAuthentication);
         Assert.Equal(AuthScreen.Restricted, shell.Authentication.Screen);

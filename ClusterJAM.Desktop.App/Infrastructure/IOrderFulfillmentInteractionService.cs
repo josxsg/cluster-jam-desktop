@@ -1,5 +1,3 @@
-using System.Windows;
-
 namespace ClusterJAM.Desktop.App.Infrastructure;
 
 public interface IOrderFulfillmentInteractionService
@@ -10,6 +8,5 @@ public interface IOrderFulfillmentInteractionService
 public sealed class WpfOrderFulfillmentInteractionService : IOrderFulfillmentInteractionService
 {
     public bool ConfirmAction(string title, string message) =>
-        MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
-        == MessageBoxResult.Yes;
+        AdminDialog.Confirm(title, message);
 }

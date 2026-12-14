@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.Business.Catalog;
 using ClusterJAM.Desktop.Business.Common;
@@ -24,6 +26,8 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private CatalogStatus _currentStatus = CatalogStatus.Draft;
     private string _sku = "";
+    private string _productName;
+    private bool _skuManuallyEdited;
     private string _priceText = "";
     private CatalogSizeRef? _selectedSize;
     private CatalogColorRef? _selectedColor;
@@ -38,10 +42,12 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
         Guid productId,
         CatalogReferences references,
         CatalogVariant? existingVariant = null,
-        string? initialETag = null)
+        string? initialETag = null,
+        string productName = "")
     {
         _catalog = catalog;
         _productId = productId;
+        _productName = productName;
         _variantId = existingVariant?.Id;
         Sizes = references.Sizes.OrderBy(item => item.Order).ThenBy(item => item.Id).ToArray();
         Colors = references.Colors.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -60,6 +66,7 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
             _selectedSize = Sizes.Count > 0 ? Sizes[0] : null;
             _selectedColor = Colors.Count > 0 ? Colors[0] : null;
             RebuildStatusOptions(CatalogStatus.Draft);
+            UpdateSkuSuggestion();
         }
     }
 
@@ -113,11 +120,61 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
         get => _sku;
         set
         {
-            if (SetProperty(ref _sku, value))
+            if (_sku != value)
             {
-                ClearErrors(nameof(Sku));
-                SuccessMessage = "";
+                _skuManuallyEdited = true;
+                SetSku(value);
             }
+        }
+    }
+
+    internal void UpdateProductName(string productName)
+    {
+        _productName = productName;
+        UpdateSkuSuggestion();
+    }
+
+    private void UpdateSkuSuggestion()
+    {
+        if (_disposed || IsEditMode || _skuManuallyEdited)
+        {
+            return;
+        }
+        var words = _productName.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(NormalizeSkuPart).Where(word => word.Length > 0).ToArray();
+        var productPrefix = words.Length switch
+        {
+            0 => "",
+            1 => words[0][..Math.Min(3, words[0].Length)],
+            _ => string.Concat(words.Take(20).Select(word => word[0]))
+        };
+        var color = NormalizeSkuPart(SelectedColor?.Name ?? "");
+        var size = NormalizeSkuPart(SelectedSize?.Code ?? "");
+        if (productPrefix.Length == 0 || color.Length == 0 || size.Length == 0)
+        {
+            SetSku("");
+            return;
+        }
+        var suffix = _productId.ToString("N")[^3..].ToUpperInvariant();
+        var suggestion = $"{productPrefix}-{color[..Math.Min(3, color.Length)]}-{size}-{suffix}";
+        // Never truncate the selected size or propose a SKU that the client cannot submit.
+        SetSku(suggestion.Length <= 60 ? suggestion : "");
+    }
+
+    private static string NormalizeSkuPart(string value)
+    {
+        var normalized = value.Normalize(NormalizationForm.FormD).ToUpperInvariant();
+        return string.Concat(normalized.Where(character =>
+            CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark
+            && character is >= 'A' and <= 'Z' or >= '0' and <= '9'));
+    }
+
+    private void SetSku(string value)
+    {
+        if (SetProperty(ref _sku, value, nameof(Sku)))
+        {
+            ClearErrors(nameof(Sku));
+            SuccessMessage = "";
         }
     }
 
@@ -143,6 +200,7 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
             {
                 ClearErrors(nameof(SelectedSize));
                 SuccessMessage = "";
+                UpdateSkuSuggestion();
             }
         }
     }
@@ -156,6 +214,7 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
             {
                 ClearErrors(nameof(SelectedColor));
                 SuccessMessage = "";
+                UpdateSkuSuggestion();
             }
         }
     }
@@ -393,13 +452,14 @@ public sealed class VariantEditorViewModel : CatalogEditorViewModel, IDisposable
     {
         _currentStatus = variant.Status;
         _sku = variant.Sku;
+        _skuManuallyEdited = true;
         _priceText = CatalogValidation.FormatCentsAsMxnInput(variant.BasePriceCents);
         var size = Sizes.FirstOrDefault(item => item.Id == variant.SizeId);
         var color = Colors.FirstOrDefault(item => item.Id == variant.ColorId);
         _selectedSize = size;
         _selectedColor = color;
-        _readOnlySizeLabel = size?.Code ?? $"Talla #{variant.SizeId}";
-        _readOnlyColorLabel = color?.Name ?? $"Color #{variant.ColorId}";
+        _readOnlySizeLabel = size?.Code ?? "Talla sin nombre";
+        _readOnlyColorLabel = color?.Name ?? "Color sin nombre";
         _readOnlyColorHex = color?.Hex ?? "#CBD5E1";
 
         OnPropertyChanged(nameof(CurrentStatus));

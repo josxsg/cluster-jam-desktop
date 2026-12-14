@@ -27,7 +27,6 @@
         <StackPanel>
             <TextBlock Text="Crear una versión de plantilla" FontSize="17" FontWeight="SemiBold" />
             <TextBlock Text="{Binding SeriesLabel}" TextWrapping="Wrap" Margin="0,4,0,4" />
-            <TextBlock Text="{Binding VersionSummary}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding SourceLabel}" TextWrapping="Wrap" Margin="0,4,0,0" />
             <TextBlock Text="Las versiones anteriores se conservan. Medidas en mm: hasta 10000, con tres decimales y sin separadores de miles."
                        TextWrapping="Wrap" Margin="0,6,0,12" />
@@ -118,7 +117,7 @@
             <WrapPanel>
                 <Button Content="Crear versión inactiva" Command="{Binding SaveCommand}"
                         Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
-                <Button Content="Actualizar versión esperada" Command="{Binding RefreshExpectedCommand}"
+                <Button Content="Actualizar datos actuales" Command="{Binding RefreshExpectedCommand}"
                         Margin="0,0,0,8" />
             </WrapPanel>
         </StackPanel>

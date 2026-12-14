@@ -24,7 +24,6 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         SubmitCommand = new AsyncRelayCommand(() => RunAsync(SubmitAsync), () => !IsBusy && ShowSubmit, HandleError);
         ResendCommand = new AsyncRelayCommand(() => RunAsync(ResendAsync), () => !IsBusy, HandleError);
         LogoutCommand = new AsyncRelayCommand(() => RunAsync(LogoutAsync), () => !IsBusy, HandleError);
-        CheckSessionCommand = new AsyncRelayCommand(() => RunAsync(CheckSessionAsync), () => !IsBusy, HandleError);
         NavigateCommand = new RelayCommand(Navigate, () => !IsBusy);
         _authentication.SessionChanged += OnSessionChanged;
     }
@@ -40,11 +39,6 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
     }
 
     public AsyncRelayCommand LogoutCommand
-    {
-        get;
-    }
-
-    public AsyncRelayCommand CheckSessionCommand
     {
         get;
     }
@@ -126,7 +120,7 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         AuthScreen.ResetPassword => "Restablecer contraseña",
         AuthScreen.Restricted => "Acceso restringido",
         AuthScreen.Administration => "Acceso verificado",
-        _ => "Acceso de administrador"
+        _ => "ACCESO AL SISTEMA"
     };
 
     public string Description => Screen switch
@@ -135,15 +129,15 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         AuthScreen.ResetPassword => "Usa el código de recuperación y una contraseña de al menos 8 caracteres.",
         AuthScreen.Restricted => "Esta cuenta no tiene permisos de administrador. Usa una cuenta autorizada.",
         AuthScreen.Administration => "Tu cuenta de administrador está autenticada. "
-            + "La sesión se renueva mientras haya actividad en la aplicación.",
-        _ => "Inicia sesión con una cuenta autorizada para administrar Cluster JAM."
+            + "La sesión se renueva mientras la aplicación esté abierta.",
+        _ => "Ingresa tus credenciales autorizadas de administrador."
     };
 
     public string SubmitLabel => Screen switch
     {
         AuthScreen.RequestRecovery => "Solicitar código",
         AuthScreen.ResetPassword => "Guardar contraseña",
-        _ => "Entrar al panel"
+        _ => "INGRESAR AL PANEL  →"
     };
 
     public bool IsLogin => Screen == AuthScreen.Login;
@@ -158,8 +152,6 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
     public bool ShowSubmit => !IsRestricted && !IsAdministration;
     public bool ShowBack => !IsLogin && !IsRestricted && !IsAdministration;
     public string SignedInEmail => _authentication.Identity?.Email ?? _authentication.RestrictedEmail ?? "";
-
-    public void RecordUserActivity() => _authentication.RecordActivity();
 
     public void ShowNotice(string message, bool isError)
     {
@@ -220,20 +212,6 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         finally
         {
             Screen = AuthScreen.Login;
-        }
-    }
-
-    private async Task CheckSessionAsync()
-    {
-        try
-        {
-            await _authentication.CheckIdentityAsync(_lifetime.Token);
-            ShowAuthenticatedScreen();
-            Message = "Identidad y permisos verificados con el servidor.";
-        }
-        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
-        {
-            Screen = AuthScreen.Restricted;
         }
     }
 
@@ -362,7 +340,6 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         SubmitCommand.NotifyCanExecuteChanged();
         ResendCommand.NotifyCanExecuteChanged();
         LogoutCommand.NotifyCanExecuteChanged();
-        CheckSessionCommand.NotifyCanExecuteChanged();
         NavigateCommand.NotifyCanExecuteChanged();
     }
 

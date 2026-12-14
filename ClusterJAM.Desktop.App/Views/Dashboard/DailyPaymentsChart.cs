@@ -89,6 +89,6 @@ public sealed class DailyPaymentsChart : FrameworkElement
         drawing.DrawText(Text(label), new Point(x, y));
 
     private FormattedText Text(string label) => new(label, CultureInfo.GetCultureInfo("es-MX"),
-        FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11,
+        FlowDirection.LeftToRight, new Typeface((FontFamily)FindResource("AppFont"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11,
         (Brush)FindResource("TextSecondaryBrush"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
 }

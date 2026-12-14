@@ -24,7 +24,6 @@ public static class CatalogErrorMessages
     {
         var message = error.Code switch
         {
-            "SESSION_IDLE_TIMEOUT" => "Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.",
             "SESSION_EXPIRED" or "UNAUTHORIZED" or "INVALID_ACCESS_TOKEN" or "INVALID_REFRESH_TOKEN" =>
                 "Tu sesión terminó. Vuelve a iniciar sesión.",
             "ADMIN_ROLE_REQUIRED" or "FORBIDDEN" or "INVALID_APP_ROLE" =>
@@ -34,7 +33,7 @@ public static class CatalogErrorMessages
             "PRECONDITION_FAILED" =>
                 "Este registro fue modificado desde que lo abriste. Recarga la versión actual antes de guardar.",
             "PRECONDITION_REQUIRED" =>
-                "Falta la revisión vigente (If-Match) del registro. Recarga el elemento e intenta de nuevo.",
+                "Actualiza los datos del elemento e intenta de nuevo.",
             "PAYLOAD_TOO_LARGE" or "REQUEST_BODY_TOO_LARGE" =>
                 "La imagen supera el límite máximo permitido de 10 MB.",
             "UNSUPPORTED_MEDIA_TYPE" =>
@@ -67,7 +66,7 @@ public static class CatalogErrorMessages
                 413 => "La imagen supera el límite máximo permitido de 10 MB.",
                 415 => "Formato de archivo no compatible. Usa únicamente imágenes PNG o JPEG.",
                 422 => "Revisa los campos marcados en el formulario.",
-                428 => "Falta la revisión vigente (If-Match) del registro. Recarga el elemento e intenta de nuevo.",
+                428 => "Actualiza los datos del elemento e intenta de nuevo.",
                 429 => "Demasiadas operaciones en poco tiempo. Espera unos segundos antes de volver a intentar.",
                 >= 500 => "El servicio de Catálogo no está disponible temporalmente. Intenta más tarde.",
                 _ => "No se pudo completar la operación en Catálogo. Vuelve a intentarlo."

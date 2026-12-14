@@ -231,7 +231,7 @@ public sealed class TemplateEditorViewModel : ObservableObject, IDisposable
         if (writing && error is ApiException { Status: 409 })
         {
             _failure = FailureState.Conflict;
-            ErrorMessage = "Otra versión fue publicada o se alcanzó el límite. Actualiza la versión esperada "
+            ErrorMessage = "Otra versión fue publicada o se alcanzó el límite. Actualiza los datos actuales "
                 + "y revisa el borrador antes de guardar de nuevo.";
         }
         else if (writing && error is not ApiException { Status: 400 or 401 or 403 or 404 or 422 or 429 })

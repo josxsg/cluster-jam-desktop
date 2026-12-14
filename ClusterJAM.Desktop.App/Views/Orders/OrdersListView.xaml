@@ -71,7 +71,7 @@
 
         <!-- Error banner -->
         <Border Grid.Row="2" Background="{StaticResource ErrorSurfaceBrush}"
-                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,12"
                 Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -133,8 +133,6 @@
                                         Width="140" />
 
                     <DataGridTextColumn Header="Creado" Binding="{Binding CreatedAtText}" Width="150" />
-
-                    <DataGridTextColumn Header="Versión" Binding="{Binding Version}" Width="80" />
                 </DataGrid.Columns>
             </DataGrid>
 

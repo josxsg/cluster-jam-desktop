@@ -4,18 +4,14 @@ namespace ClusterJAM.Desktop.Business.Authentication;
 
 public sealed class AuthenticationService(
     IAuthClient client,
-    TimeProvider? timeProvider = null,
-    TimeSpan? idleTimeout = null) : ISessionTokenProvider
+    TimeProvider? timeProvider = null) : ISessionTokenProvider
 {
-    public static readonly TimeSpan DefaultIdleTimeout = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan BestEffortRevocationTimeout = TimeSpan.FromSeconds(5);
 
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
-    private readonly TimeSpan _idleTimeout = ValidateIdleTimeout(idleTimeout ?? DefaultIdleTimeout);
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
     private AuthSession? _session;
     private ApiException? _renewalFailure;
-    private long _lastActivityUtcTicks;
 
     public AuthIdentity? Identity
     {
@@ -35,14 +31,6 @@ public sealed class AuthenticationService(
     public bool HasActiveSession => _session is not null && Identity?.IsAdministrator == true;
 
     public event EventHandler? SessionChanged;
-
-    public void RecordActivity()
-    {
-        if (HasActiveSession)
-        {
-            Volatile.Write(ref _lastActivityUtcTicks, _timeProvider.GetUtcNow().UtcTicks);
-        }
-    }
 
     public Task LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
@@ -87,7 +75,6 @@ public sealed class AuthenticationService(
             Identity = identity;
             RestrictedEmail = null;
             LastEndReason = SessionEndReason.None;
-            Volatile.Write(ref _lastActivityUtcTicks, _timeProvider.GetUtcNow().UtcTicks);
             SessionChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -101,7 +88,6 @@ public sealed class AuthenticationService(
         await _sessionGate.WaitAsync(cancellationToken);
         try
         {
-            await EnsureNotIdleExpiredAsync(cancellationToken);
             // This explicit user action allows one new attempt after a transient renewal failure.
             _renewalFailure = null;
             await EnsureSessionAsync(cancellationToken);
@@ -119,12 +105,10 @@ public sealed class AuthenticationService(
             Identity = identity;
             RestrictedEmail = null;
             LastEndReason = SessionEndReason.None;
-            Volatile.Write(ref _lastActivityUtcTicks, _timeProvider.GetUtcNow().UtcTicks);
             SessionChanged?.Invoke(this, EventArgs.Empty);
             return identity;
         }
-        catch (ApiException error) when (error.Status is 401 or 403 && error.Code != "ADMIN_ROLE_REQUIRED"
-            && error.Code != "SESSION_IDLE_TIMEOUT")
+        catch (ApiException error) when (error.Status is 401 or 403 && error.Code != "ADMIN_ROLE_REQUIRED")
         {
             ClearSession(SessionEndReason.SessionExpired);
             throw;
@@ -140,10 +124,8 @@ public sealed class AuthenticationService(
         await _sessionGate.WaitAsync(cancellationToken);
         try
         {
-            await EnsureNotIdleExpiredAsync(cancellationToken);
             await EnsureSessionAsync(cancellationToken);
             EnsureActiveAdministrator();
-            Volatile.Write(ref _lastActivityUtcTicks, _timeProvider.GetUtcNow().UtcTicks);
             return _session!.AccessToken;
         }
         finally
@@ -158,7 +140,6 @@ public sealed class AuthenticationService(
         await _sessionGate.WaitAsync(cancellationToken);
         try
         {
-            await EnsureNotIdleExpiredAsync(cancellationToken);
             if (_session is null)
             {
                 throw new ApiException("SESSION_EXPIRED", 401);
@@ -173,7 +154,6 @@ public sealed class AuthenticationService(
                 await RenewCoreAsync(cancellationToken);
             }
             EnsureActiveAdministrator();
-            Volatile.Write(ref _lastActivityUtcTicks, _timeProvider.GetUtcNow().UtcTicks);
             return _session!.AccessToken;
         }
         finally
@@ -191,9 +171,8 @@ public sealed class AuthenticationService(
             {
                 return;
             }
-            await EnsureNotIdleExpiredAsync(cancellationToken);
             EnsureActiveAdministrator();
-            // Background ticks do not count as user activity and do not auto-retry transient renewal errors.
+            // Keep credentials current while the process is open, without replaying uncertain renewals.
             await EnsureSessionAsync(cancellationToken);
         }
         finally
@@ -231,23 +210,6 @@ public sealed class AuthenticationService(
         }
     }
 
-    private async Task EnsureNotIdleExpiredAsync(CancellationToken cancellationToken)
-    {
-        if (_session is null)
-        {
-            return;
-        }
-        var lastActivityTicks = Volatile.Read(ref _lastActivityUtcTicks);
-        var elapsed = _timeProvider.GetUtcNow().UtcTicks - lastActivityTicks;
-        if (elapsed >= _idleTimeout.Ticks)
-        {
-            var accessToken = _session.AccessToken;
-            ClearSession(SessionEndReason.IdleTimeout);
-            await RevokeBestEffortAsync(accessToken, cancellationToken);
-            throw new ApiException("SESSION_IDLE_TIMEOUT", 401);
-        }
-    }
-
     private async Task RenewCoreAsync(CancellationToken cancellationToken)
     {
         try
@@ -266,7 +228,7 @@ public sealed class AuthenticationService(
             LastEndReason = SessionEndReason.None;
             SessionChanged?.Invoke(this, EventArgs.Empty);
         }
-        catch (ApiException error) when (error.Code is "ADMIN_ROLE_REQUIRED" or "SESSION_IDLE_TIMEOUT")
+        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
         {
             throw;
         }
@@ -398,10 +360,7 @@ public sealed class AuthenticationService(
         Identity = null;
         RestrictedEmail = restrictedEmail;
         LastEndReason = reason;
-        Volatile.Write(ref _lastActivityUtcTicks, 0);
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static TimeSpan ValidateIdleTimeout(TimeSpan timeout) =>
-        timeout > TimeSpan.Zero ? timeout : throw new ArgumentOutOfRangeException(nameof(timeout));
 }

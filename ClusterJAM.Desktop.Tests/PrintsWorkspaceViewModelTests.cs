@@ -199,7 +199,7 @@ public sealed class PrintsWorkspaceViewModelTests
     [Fact]
     public void ErrorMessagesCoverKnownCodesHttpFallbacksAndFieldValidation()
     {
-        Assert.Contains("inactividad", PersonalizationErrorMessages.For(new ApiException("SESSION_IDLE_TIMEOUT", 401)));
+        Assert.Contains("sesión terminó", PersonalizationErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)));
         Assert.Contains("sesión", PersonalizationErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)));
         Assert.Contains("permisos", PersonalizationErrorMessages.For(new ApiException("FORBIDDEN", 403)));
         Assert.Contains("no existe", PersonalizationErrorMessages.For(new ApiException("PRINT_NOT_FOUND", 404), PrintsOperation.ReadDetail));
@@ -209,7 +209,7 @@ public sealed class PrintsWorkspaceViewModelTests
         Assert.Contains("en generación", PersonalizationErrorMessages.For(new ApiException("FILE_NOT_READY", 409), PrintsOperation.LoadThumbnail));
         Assert.Contains("almacenamiento", PersonalizationErrorMessages.For(new ApiException("FILE_NOT_READY", 409), PrintsOperation.UploadFile));
         Assert.Contains("cambió", PersonalizationErrorMessages.For(new ApiException("PRINT_PRECONDITION_FAILED", 412)));
-        Assert.Contains("If-Match", PersonalizationErrorMessages.For(new ApiException("PRINT_PRECONDITION_REQUIRED", 428)));
+        Assert.Contains("Actualiza los datos", PersonalizationErrorMessages.For(new ApiException("PRINT_PRECONDITION_REQUIRED", 428)));
         Assert.Contains("10 MB", PersonalizationErrorMessages.For(new ApiException("UPLOAD_BODY_TOO_LARGE", 413)));
         Assert.Contains("PNG o JPEG", PersonalizationErrorMessages.For(new ApiException("UNSUPPORTED_MEDIA_TYPE", 415)));
         Assert.Contains("Revisa los datos", PersonalizationErrorMessages.For(new ApiException("INVALID_PRINT_DATA", 422)));
@@ -228,13 +228,13 @@ public sealed class PrintsWorkspaceViewModelTests
         Assert.Contains("otra versión", PersonalizationErrorMessages.For(new ApiException("HTTP_409", 409), PrintsOperation.CreateVersion));
         Assert.Contains("10 MB", PersonalizationErrorMessages.For(new ApiException("HTTP_413", 413)));
         Assert.Contains("PNG o JPEG", PersonalizationErrorMessages.For(new ApiException("HTTP_415", 415)));
-        Assert.Contains("If-Match", PersonalizationErrorMessages.For(new ApiException("HTTP_428", 428)));
+        Assert.Contains("Actualiza los datos", PersonalizationErrorMessages.For(new ApiException("HTTP_428", 428)));
         Assert.Contains("temporalmente", PersonalizationErrorMessages.For(new ApiException("HTTP_500", 500)));
 
         Assert.Contains("Nombre", PersonalizationErrorMessages.FormatFieldError("name"));
         Assert.Contains("descripción", PersonalizationErrorMessages.FormatFieldError("description"));
         Assert.Contains("Recargo", PersonalizationErrorMessages.FormatFieldError("surchargeCents"));
-        Assert.Contains("versión esperada", PersonalizationErrorMessages.FormatFieldError("expectedVersion"));
+        Assert.Contains("Actualiza los datos", PersonalizationErrorMessages.FormatFieldError("expectedVersion"));
         Assert.Contains("imagen", PersonalizationErrorMessages.FormatFieldError("fileId"));
         Assert.Equal("Valor no válido.", PersonalizationErrorMessages.FormatFieldError("unknown"));
     }

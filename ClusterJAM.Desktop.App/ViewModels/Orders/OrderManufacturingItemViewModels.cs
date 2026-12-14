@@ -29,7 +29,7 @@ public sealed record OrderManufacturingApplicationRowViewModel(
 
     public string OriginalSummary => Original is not null
         ? $"{FormatMime(Original.MimeType)} · {Original.WidthPx} × {Original.HeightPx} px · {FormatBytes(Original.SizeBytes)}"
-        : $"Original {Application.OriginalArtifactId.ToString("N")[..8]}";
+        : "Original sin información";
 
     public OrderArtifactRowViewModel ToArtifactRow() =>
         new(

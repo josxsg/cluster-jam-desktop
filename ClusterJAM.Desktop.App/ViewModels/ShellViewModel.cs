@@ -43,8 +43,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         Authentication = new AuthenticationViewModel(authentication);
 
         SelectModuleCommand = new RelayCommand(SelectModule, () => !IsBusy && IsAuthenticatedAdmin);
-        CheckSessionCommand = new AsyncRelayCommand(() => RunAsync(CheckSessionAsync),
-            () => !IsBusy && IsAuthenticatedAdmin, HandleError);
         LogoutCommand = new AsyncRelayCommand(() => RunAsync(LogoutAsync),
             () => !IsBusy && IsAuthenticatedAdmin, HandleError);
 
@@ -57,11 +55,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     }
 
     public RelayCommand SelectModuleCommand
-    {
-        get;
-    }
-
-    public AsyncRelayCommand CheckSessionCommand
     {
         get;
     }
@@ -157,8 +150,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     public bool IsIdle => !IsBusy;
 
-    public void RecordUserActivity() => _authentication.RecordActivity();
-
     public async Task MaintainSessionAsync()
     {
         if (IsBusy || !_authentication.HasActiveSession)
@@ -234,21 +225,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task CheckSessionAsync()
-    {
-        try
-        {
-            await _authentication.CheckIdentityAsync(_lifetime.Token);
-            IsStatusError = false;
-            StatusMessage = "Identidad y permisos verificados con el servidor.";
-        }
-        catch (ApiException error) when (error.Code == "ADMIN_ROLE_REQUIRED")
-        {
-            ClearStatus();
-            Authentication.ShowNotice("", isError: false);
-        }
-    }
-
     private async Task LogoutAsync()
     {
         try
@@ -302,13 +278,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             _templatesWorkspace?.OnSessionEnded();
             _reportsWorkspace?.OnSessionEnded();
             _dashboardWorkspace?.OnSessionEnded();
-            if (_authentication.LastEndReason == SessionEndReason.IdleTimeout)
-            {
-                Authentication.ShowNotice(
-                    AuthErrorMessages.For(new ApiException("SESSION_IDLE_TIMEOUT", 401)),
-                    isError: true);
-            }
-            else if (_authentication.LastEndReason == SessionEndReason.SessionExpired)
+            if (_authentication.LastEndReason == SessionEndReason.SessionExpired)
             {
                 Authentication.ShowNotice(
                     AuthErrorMessages.For(new ApiException("SESSION_EXPIRED", 401)),
@@ -352,7 +322,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     private void NotifyCommands()
     {
         SelectModuleCommand.NotifyCanExecuteChanged();
-        CheckSessionCommand.NotifyCanExecuteChanged();
         LogoutCommand.NotifyCanExecuteChanged();
     }
 

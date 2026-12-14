@@ -16,23 +16,23 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+        <WrapPanel Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,20,10">
                 <TextBlock Text="Variantes del producto" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="12" Margin="0,2,0,0" />
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="12,8" />
                 <Button Content="Ver inventario" Command="{Binding OpenInventoryCommand}" Margin="0,0,8,0" Padding="12,8" />
                 <Button Content="Editar seleccionada" Command="{Binding EditVariantCommand}" Margin="0,0,8,0" Padding="12,8" />
                 <Button Content="Nueva variante" Command="{Binding NewVariantCommand}"
                         Style="{StaticResource PrimaryButton}" Margin="0" Padding="12,8" />
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </WrapPanel>
 
         <Border Grid.Row="1" Background="{StaticResource ErrorSurfaceBrush}"
-                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                 Padding="12,10" Margin="0,0,0,10"
                 Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
             <DockPanel LastChildFill="True">
@@ -47,7 +47,12 @@
                      Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenFalse}}"
                      AutomationProperties.Name="Cargando variantes" />
 
-        <Grid Grid.Row="3">
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid SizeChanged="OnEditorLayoutSizeChanged">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -60,7 +65,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <DataGrid Grid.Row="0" Style="{StaticResource AdminDataGrid}"
+                <DataGrid Grid.Row="0" MaxHeight="420" Style="{StaticResource AdminDataGrid}"
                           ItemsSource="{Binding Variants}"
                           SelectedItem="{Binding SelectedVariant}"
                           MouseDoubleClick="OnVariantDoubleClick"
@@ -121,7 +126,7 @@
             </Grid>
 
             <!-- Side variant create/edit panel -->
-            <Border Grid.Column="1" Width="340" Margin="16,0,0,0" Style="{StaticResource CardBorder}"
+            <Border Grid.Column="1" VerticalAlignment="Top" Width="340" Margin="16,0,0,0" Style="{StaticResource CardBorder}"
                     Visibility="{Binding HasActiveEditor, Converter={StaticResource VisibleWhenTrue}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel DataContext="{Binding ActiveEditor}">
@@ -132,29 +137,25 @@
                                     Padding="8,4" FontSize="12" Margin="0" />
                         </DockPanel>
 
-                        <TextBlock Text="{Binding RevisionLabel}" FontSize="11"
-                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"
-                                   Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}" />
-
                         <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
                                      Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}" />
 
                         <!-- Stale ETag conflict banner -->
                         <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="10" Margin="0,0,0,10"
                                 Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
                             <StackPanel>
                                 <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
                                            FontSize="12" Margin="0,0,0,8" />
-                                <Button Content="Recargar versión actual" Command="{Binding ReloadCurrentCommand}"
+                                <Button Content="Recargar datos actuales" Command="{Binding ReloadCurrentCommand}"
                                         Style="{StaticResource DangerButton}" Padding="10,6" FontSize="12" Margin="0" />
                             </StackPanel>
                         </Border>
 
                         <!-- General error banner -->
                         <Border Background="{StaticResource ErrorSurfaceBrush}"
-                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="10" Margin="0,0,0,10"
                                 Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
                             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
@@ -163,7 +164,7 @@
 
                         <!-- Success banner -->
                         <Border Background="{StaticResource BrandAccentSoftBrush}"
-                                BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                                BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                                 Padding="10" Margin="0,0,0,10"
                                 Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                             <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
@@ -181,6 +182,9 @@
                                 <TextBlock Style="{StaticResource FieldErrorText}"
                                            Text="{Binding ElementName=VariantSkuInput, Path=(Validation.Errors), Converter={StaticResource FirstValidationError}}"
                                            Visibility="{Binding ElementName=VariantSkuInput, Path=(Validation.HasError), Converter={StaticResource VisibleWhenTrue}}" />
+
+                                <TextBlock Text="SKU sugerido. Puedes editarlo; al hacerlo dejará de actualizarse automáticamente."
+                                           Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,4,0,4" />
 
                                 <Label Content="Talla" Target="{Binding ElementName=VariantSizeCombo}"
                                        Padding="0" Margin="0,8,0,0" />
@@ -218,7 +222,7 @@
                             </StackPanel>
 
                             <!-- Edit-only immutable attributes summary -->
-                            <Border Background="{StaticResource SurfaceBackgroundBrush}" CornerRadius="4"
+                            <Border Background="{StaticResource SurfaceBackgroundBrush}" CornerRadius="8"
                                     Padding="10" Margin="0,0,0,10"
                                     Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}">
                                 <StackPanel>
@@ -267,12 +271,13 @@
 
                         <Button Content="{Binding SubmitLabel}" Command="{Binding SaveCommand}"
                                 Style="{StaticResource PrimaryButton}" Margin="0,12,0,6" />
-                        <Button Content="Recargar revisión" Command="{Binding ReloadCurrentCommand}"
+                        <Button Content="Recargar datos" Command="{Binding ReloadCurrentCommand}"
                                 Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}"
                                 Margin="0" FontSize="13" Padding="10,8" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
         </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>

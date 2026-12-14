@@ -97,27 +97,27 @@ public sealed class SonarDebtRegressionTests(WpfUiFixture wpf)
     });
 
     [Theory]
-    [InlineData("DRAFT", "#FEF3C7", "#92400E")]
-    [InlineData("PUBLISHED", "#DCFCE7", "#166534")]
-    [InlineData("RETIRED", "#E2E8F0", "#475569")]
-    [InlineData("unknown", "#F1F5F9", "#172338")]
+    [InlineData("DRAFT", "#F1E7D8", "#92400E")]
+    [InlineData("PUBLISHED", "#C3E8CF", "#1C725A")]
+    [InlineData("RETIRED", "#EEE7E3", "#605B55")]
+    [InlineData("unknown", "#F5ECE7", "#211F1D")]
     public Task CatalogPaletteKeepsFrozenColorsAndOneWayBindings(string state, string background, string foreground) =>
         wpf.RunAsync(() =>
     {
         VerifyBrush(new CatalogStatusToBackgroundConverter(), state.ToLowerInvariant(), background);
         VerifyBrush(new CatalogStatusToForegroundConverter(), state, foreground);
-        VerifyBrush(new CatalogStatusToBackgroundConverter(), " DRAFT ", "#F1F5F9");
+        VerifyBrush(new CatalogStatusToBackgroundConverter(), " DRAFT ", "#F5ECE7");
         return Task.CompletedTask;
     });
 
     [Theory]
-    [InlineData("PENDIENTE_PAGO", "#FEF3C7", "#92400E")]
-    [InlineData("CONFIRMADO", "#DBEAFE", "#1E40AF")]
-    [InlineData("PRODUCCION", "#E0E7FF", "#3730A3")]
-    [InlineData("LISTO", "#CCFBF1", "#115E59")]
-    [InlineData("ENTREGADO", "#DCFCE7", "#166534")]
-    [InlineData("CANCELADO", "#FEE2E2", "#991B1B")]
-    [InlineData("unknown", "#F1F5F9", "#172338")]
+    [InlineData("PENDIENTE_PAGO", "#F1E7D8", "#785D33")]
+    [InlineData("CONFIRMADO", "#EAF3FE", "#1D4E89")]
+    [InlineData("PRODUCCION", "#ECE8E3", "#605B55")]
+    [InlineData("LISTO", "#EAF6F0", "#1C725A")]
+    [InlineData("ENTREGADO", "#C3E8CF", "#1C725A")]
+    [InlineData("CANCELADO", "#FCECEF", "#B42336")]
+    [InlineData("unknown", "#F5ECE7", "#211F1D")]
     public Task OrderPaletteKeepsAllStatesAndWhitespaceHandling(string state, string background, string foreground) =>
         wpf.RunAsync(() =>
     {

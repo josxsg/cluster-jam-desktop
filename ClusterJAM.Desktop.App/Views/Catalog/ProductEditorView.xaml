@@ -9,7 +9,8 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+        <StackPanel MaxWidth="720" HorizontalAlignment="Left"
+                    Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
             <DockPanel Margin="0,0,0,16" LastChildFill="False"
                        Visibility="{Binding IsCreateMode, Converter={StaticResource VisibleWhenTrue}}">
                 <Button DockPanel.Dock="Left" Content="← Volver al listado" Command="{Binding CancelCommand}"
@@ -21,11 +22,8 @@
                     <DockPanel LastChildFill="False" Margin="0,0,0,14">
                         <StackPanel DockPanel.Dock="Left">
                             <TextBlock Text="{Binding FormTitle}" FontSize="19" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding RevisionLabel}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0"
-                                       Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}" />
                         </StackPanel>
-                        <Button DockPanel.Dock="Right" Content="Recargar versión actual"
+                        <Button DockPanel.Dock="Right" Content="Recargar datos actuales"
                                 Command="{Binding ReloadCurrentCommand}"
                                 Visibility="{Binding IsEditMode, Converter={StaticResource VisibleWhenTrue}}"
                                 Margin="0" Padding="12,8" FontSize="13" VerticalAlignment="Center" />
@@ -37,7 +35,7 @@
 
                     <!-- Stale ETag conflict banner (412 / 428) -->
                     <Border Background="{StaticResource ErrorSurfaceBrush}"
-                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                             Padding="12,10" Margin="0,0,0,14"
                             Visibility="{Binding IsStaleConflict, Converter={StaticResource VisibleWhenTrue}}">
                         <DockPanel LastChildFill="True">
@@ -51,7 +49,7 @@
 
                     <!-- General error banner -->
                     <Border Background="{StaticResource ErrorSurfaceBrush}"
-                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="4"
+                            BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
                             Padding="12,10" Margin="0,0,0,14"
                             Visibility="{Binding ShowGeneralError, Converter={StaticResource VisibleWhenTrue}}">
                         <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
@@ -60,7 +58,7 @@
 
                     <!-- Success banner -->
                     <Border Background="{StaticResource BrandAccentSoftBrush}"
-                            BorderBrush="{StaticResource BrandMintBrush}" BorderThickness="1" CornerRadius="4"
+                            BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
                             Padding="12,10" Margin="0,0,0,14"
                             Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
                         <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"

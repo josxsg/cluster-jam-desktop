@@ -5,7 +5,7 @@
         xmlns:views="clr-namespace:ClusterJAM.Desktop.App.Views"
         Title="Cluster JAM · Administración" Width="1180" Height="780"
         MinWidth="820" MinHeight="620" WindowStartupLocation="CenterScreen"
-        Background="#F3F5F8" FontFamily="Segoe UI" Foreground="#172338">
+        Background="#FFF8F5" FontFamily="{DynamicResource AppFont}" FontSize="13" Foreground="#211F1D">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

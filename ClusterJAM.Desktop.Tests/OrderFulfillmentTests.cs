@@ -292,9 +292,9 @@ public sealed class OrderFulfillmentTests
 
         Assert.Contains("transición", OrdersErrorMessages.For(new ApiException("CONFLICT", 409), OrdersOperation.ChangeStatus));
         Assert.Contains("Enviado con paquetería", OrdersErrorMessages.For(new ApiException("CONFLICT", 409), OrdersOperation.ConfirmDelivery));
-        Assert.Contains("If-Match", OrdersErrorMessages.For(new ApiException("PRECONDITION_REQUIRED", 428), OrdersOperation.ChangeStatus));
+        Assert.Contains("Actualiza los datos", OrdersErrorMessages.For(new ApiException("PRECONDITION_REQUIRED", 428), OrdersOperation.ChangeStatus));
         Assert.Contains("cambió", OrdersErrorMessages.For(new ApiException("HTTP_412", 412), OrdersOperation.ChangeStatus));
-        Assert.Contains("If-Match", OrdersErrorMessages.For(new ApiException("HTTP_428", 428), OrdersOperation.ChangeStatus));
+        Assert.Contains("Actualiza los datos", OrdersErrorMessages.For(new ApiException("HTTP_428", 428), OrdersOperation.ChangeStatus));
         Assert.Contains("datos ingresados", OrdersErrorMessages.For(new ApiException("HTTP_422", 422), OrdersOperation.DispatchShipment));
         Assert.Contains("conflicto", OrdersErrorMessages.For(new ApiException("HTTP_409", 409), OrdersOperation.List));
 

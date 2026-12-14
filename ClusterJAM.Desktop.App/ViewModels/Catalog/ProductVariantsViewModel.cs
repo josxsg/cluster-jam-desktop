@@ -12,6 +12,7 @@ public sealed class ProductVariantsViewModel : CatalogListViewModel, IDisposable
 
     private readonly CatalogService _catalog;
     private readonly Guid _productId;
+    private string _productName;
     private readonly CatalogReferences _references;
     private readonly HashSet<Guid> _loadedVariantIds = [];
     private readonly CancellationTokenSource _lifetime = new();
@@ -22,10 +23,12 @@ public sealed class ProductVariantsViewModel : CatalogListViewModel, IDisposable
     private bool _hasLoadedOnce;
     private bool _disposed;
 
-    public ProductVariantsViewModel(CatalogService catalog, Guid productId, CatalogReferences references)
+    public ProductVariantsViewModel(CatalogService catalog, Guid productId, CatalogReferences references,
+        string productName = "")
     {
         _catalog = catalog;
         _productId = productId;
+        _productName = productName;
         _references = references;
 
         ReloadCommand = new AsyncRelayCommand(LoadInitialAsync, () => !IsBusy && !IsLoadingMore, HandleError);
@@ -190,10 +193,16 @@ public sealed class ProductVariantsViewModel : CatalogListViewModel, IDisposable
         }
     }
 
+    internal void UpdateProductName(string productName)
+    {
+        _productName = productName;
+        ActiveEditor?.UpdateProductName(productName);
+    }
+
     public void OpenCreateEditor()
     {
         DisposeActiveEditor();
-        var editor = new VariantEditorViewModel(_catalog, _productId, _references);
+        var editor = new VariantEditorViewModel(_catalog, _productId, _references, productName: _productName);
         editor.VariantSaved += OnVariantSaved;
         editor.CloseRequested += OnEditorCloseRequested;
         ActiveEditor = editor;
@@ -206,7 +215,7 @@ public sealed class ProductVariantsViewModel : CatalogListViewModel, IDisposable
             return;
         }
         DisposeActiveEditor();
-        var editor = new VariantEditorViewModel(_catalog, _productId, _references, selected.Variant);
+        var editor = new VariantEditorViewModel(_catalog, _productId, _references, selected.Variant, productName: _productName);
         editor.VariantSaved += OnVariantSaved;
         editor.CloseRequested += OnEditorCloseRequested;
         ActiveEditor = editor;
@@ -223,7 +232,7 @@ public sealed class ProductVariantsViewModel : CatalogListViewModel, IDisposable
             // Switch smoothly into edit mode for the newly created variant with its returned ETag.
             DisposeActiveEditor();
             var editViewModel = new VariantEditorViewModel(
-                _catalog, _productId, _references, saved.Value, saved.ETag);
+                _catalog, _productId, _references, saved.Value, saved.ETag, _productName);
             editViewModel.ShowSuccess("Variante creada en borrador con stock inicial en 0.");
             editViewModel.VariantSaved += OnVariantSaved;
             editViewModel.CloseRequested += OnEditorCloseRequested;
@@ -269,8 +278,8 @@ public sealed class ProductVariantsViewModel : CatalogListViewModel, IDisposable
         var color = _references.Colors.FirstOrDefault(item => item.Id == variant.ColorId);
         return new CatalogVariantRowViewModel(
             variant,
-            size?.Code ?? $"Talla #{variant.SizeId}",
-            color?.Name ?? $"Color #{variant.ColorId}",
+            size?.Code ?? "Talla sin nombre",
+            color?.Name ?? "Color sin nombre",
             color?.Hex ?? "#CBD5E1");
     }
 

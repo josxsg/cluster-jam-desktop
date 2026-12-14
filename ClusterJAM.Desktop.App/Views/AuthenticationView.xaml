@@ -10,41 +10,24 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid Background="{StaticResource SurfaceBackgroundBrush}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="290" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <Border Background="{StaticResource BrandNavyBrush}" Padding="30,36">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border Style="{StaticResource CardBorder}" Width="410" Margin="24,40" Padding="28"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect Color="#211F1D" BlurRadius="8" ShadowDepth="2" Opacity="0.08" />
+                </Border.Effect>
                 <StackPanel>
-                    <TextBlock Text="CLUSTER JAM" FontSize="26" FontWeight="Bold" Foreground="White" />
-                    <TextBlock Text="ADMINISTRACIÓN" Margin="0,8,0,0" Foreground="{StaticResource BrandMintBrush}" FontSize="12" />
-                </StackPanel>
-                <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                    <TextBlock Text="Administra la operación" Foreground="White" FontSize="27" FontWeight="SemiBold" />
-                    <TextBlock Text="Pedidos, catálogo, inventario, personalización y reportes desde tu escritorio."
-                               Margin="0,18,0,0" Foreground="{StaticResource BrandMutedOnDarkBrush}" FontSize="15" LineHeight="25" />
-                    <Border BorderBrush="{StaticResource BrandNavyBorderBrush}" BorderThickness="1" Padding="16" Margin="0,28,0,0">
-                        <StackPanel>
-                            <TextBlock Text="Acceso restringido" Foreground="White" FontWeight="SemiBold" />
-                            <TextBlock Text="Tu cuenta debe tener permisos de administrador."
-                                       Margin="0,8,0,0" Foreground="{StaticResource BrandMutedOnDarkBrush}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,26">
+                        <Border Background="{StaticResource BrandAccentBrush}" CornerRadius="6" Width="36" Height="36" Margin="0,0,10,0">
+                            <TextBlock Text="CJ" Foreground="White" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="CLUSTER JAM" FontSize="17" FontWeight="Bold" />
+                            <TextBlock Text="PANEL DE ADMINISTRACIÓN" FontSize="10" Foreground="{StaticResource NavigationAccentBrush}" Margin="0,2,0,0" />
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-                <TextBlock Grid.Row="2" Text="Cluster JAM · Windows" Foreground="{StaticResource BrandSubtleOnDarkBrush}" FontSize="12" />
-            </Grid>
-        </Border>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid Margin="40,36" MaxWidth="560" VerticalAlignment="Center">
-                <StackPanel>
-                    <TextBlock Text="{Binding Title}" FontSize="29" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Description}" Margin="0,12,0,26" Foreground="{StaticResource TextSecondaryBrush}" FontSize="14" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="23" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Description}" Margin="0,6,0,26" Foreground="{StaticResource TextSecondaryBrush}" FontSize="14" />
                     <StackPanel IsEnabled="{Binding IsIdle}">
                         <StackPanel Visibility="{Binding ShowEmail, Converter={StaticResource VisibleWhenTrue}}">
                             <Label Content="Correo de acceso" Target="{Binding ElementName=EmailInput}" Padding="0" />
@@ -57,7 +40,12 @@
                                      MaxLength="6" AutomationProperties.Name="Código de seis dígitos" />
                         </StackPanel>
                         <StackPanel Visibility="{Binding ShowPassword, Converter={StaticResource VisibleWhenTrue}}">
-                            <Label Content="Contraseña" Target="{Binding ElementName=PasswordInput}" Padding="0" />
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="¿Olvidaste tu contraseña?" Command="{Binding NavigateCommand}"
+                                        CommandParameter="RequestRecovery" Style="{StaticResource LinkButton}" Padding="0" Margin="0"
+                                        Visibility="{Binding IsLogin, Converter={StaticResource VisibleWhenTrue}}" />
+                                <Label Content="Contraseña" Target="{Binding ElementName=PasswordInput}" Padding="0" />
+                            </DockPanel>
                             <PasswordBox x:Name="PasswordInput" infrastructure:PasswordBinding.IsEnabled="True"
                                          infrastructure:PasswordBinding.Value="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.Name="Contraseña" />
@@ -101,19 +89,16 @@
                     <Button Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}"
                             Style="{StaticResource PrimaryButton}" IsDefault="True"
                             Visibility="{Binding ShowSubmit, Converter={StaticResource VisibleWhenTrue}}" />
-                    <StackPanel Visibility="{Binding IsLogin, Converter={StaticResource VisibleWhenTrue}}">
-                        <Button Content="Recuperar contraseña" Command="{Binding NavigateCommand}" CommandParameter="RequestRecovery" />
-                    </StackPanel>
                     <Button Content="Ya tengo un código" Command="{Binding NavigateCommand}" CommandParameter="ResetPassword"
                             Visibility="{Binding IsRecovery, Converter={StaticResource VisibleWhenTrue}}" />
                     <Button Content="Solicitar otro código de recuperación" Command="{Binding ResendCommand}"
                             Visibility="{Binding IsReset, Converter={StaticResource VisibleWhenTrue}}" />
                     <Button Content="Volver al acceso" Command="{Binding NavigateCommand}" CommandParameter="Login"
                             Visibility="{Binding ShowBack, Converter={StaticResource VisibleWhenTrue}}" />
-                    <TextBlock Text="La sesión permanece en este equipo solo mientras la aplicación está abierta y activa."
-                               Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="0,16,0,0" />
                 </StackPanel>
-            </Grid>
+            </Border>
         </ScrollViewer>
+        <TextBlock Text="CLUSTER JAM · CONSOLA DE GESTIÓN" FontSize="10" Foreground="{StaticResource TextMutedBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" IsHitTestVisible="False" />
     </Grid>
 </UserControl>

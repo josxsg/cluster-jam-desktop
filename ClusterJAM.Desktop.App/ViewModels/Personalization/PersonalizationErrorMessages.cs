@@ -20,7 +20,6 @@ public static class PersonalizationErrorMessages
     {
         var message = error.Code switch
         {
-            "SESSION_IDLE_TIMEOUT" => "Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.",
             "SESSION_EXPIRED" or "UNAUTHORIZED" or "INVALID_ACCESS_TOKEN" or "INVALID_REFRESH_TOKEN" =>
                 "Tu sesión terminó. Vuelve a iniciar sesión.",
             "ADMIN_ROLE_REQUIRED" or "FORBIDDEN" or "INVALID_APP_ROLE" =>
@@ -38,7 +37,7 @@ public static class PersonalizationErrorMessages
             "PRINT_PRECONDITION_FAILED" or "PRECONDITION_FAILED" =>
                 "El estampado cambió desde que lo abriste. Recarga la versión actual antes de guardar.",
             "PRINT_PRECONDITION_REQUIRED" or "INVALID_PRINT_PRECONDITION" or "PRECONDITION_REQUIRED" =>
-                "Falta la revisión vigente (If-Match) del estampado. Recarga el detalle e intenta de nuevo.",
+                "Actualiza los datos del estampado e intenta de nuevo.",
             "UPLOAD_BODY_TOO_LARGE" or "PAYLOAD_TOO_LARGE" =>
                 "La imagen supera el límite máximo permitido de 10 MB.",
             "UNSUPPORTED_MEDIA_TYPE" or "INVALID_MULTIPART" or "IMAGE_READ_FAILED" or "INVALID_PRINT_FILE" =>
@@ -77,7 +76,7 @@ public static class PersonalizationErrorMessages
             "name" => "Nombre no válido (1 a 120 caracteres).",
             "description" => "La descripción no puede superar 2000 caracteres.",
             "surchargecents" => "Recargo no válido (monto igual o mayor a $0.00 MXN).",
-            "expectedversion" => "La versión esperada no coincide con la vigente. Recarga el estampado.",
+            "expectedversion" => "El estampado cambió. Actualiza los datos e intenta de nuevo.",
             "fileid" => "La imagen asociada no es válida o ya no está disponible.",
             _ => "Valor no válido."
         };
@@ -95,7 +94,7 @@ public static class PersonalizationErrorMessages
         413 => "La imagen supera el límite máximo permitido de 10 MB.",
         415 => "Formato de archivo no compatible. Usa únicamente imágenes PNG o JPEG.",
         422 => "Revisa los datos ingresados del estampado antes de guardar.",
-        428 => "Falta la revisión vigente (If-Match) del estampado. Recarga el detalle e intenta de nuevo.",
+        428 => "Actualiza los datos del estampado e intenta de nuevo.",
         429 => "Demasiadas solicitudes en poco tiempo. Espera unos segundos antes de reintentar.",
         >= 500 => "El servicio de Personalización no está disponible temporalmente. Intenta más tarde.",
         _ => "No se pudo completar la operación de estampados. Vuelve a intentarlo."

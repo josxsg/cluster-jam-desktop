@@ -9,6 +9,8 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Resource Include="Assets/Fonts/*.ttf" />
+        <Resource Include="Assets/Fonts/LICENSE.txt" />
         <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <None Update="appsettings.local.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
         <ProjectReference Include="..\ClusterJAM.Desktop.Business\ClusterJAM.Desktop.Business.csproj" />

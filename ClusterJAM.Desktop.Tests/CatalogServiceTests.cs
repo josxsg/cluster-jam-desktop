@@ -197,7 +197,7 @@ public sealed class CatalogServiceTests
             new ApiException("CONFLICT", 409), CatalogOperation.EditProduct));
         Assert.Contains("Recarga", CatalogErrorMessages.For(
             new ApiException("PRECONDITION_FAILED", 412), CatalogOperation.EditProduct));
-        Assert.Contains("If-Match", CatalogErrorMessages.For(
+        Assert.Contains("Actualiza los datos", CatalogErrorMessages.For(
             new ApiException("PRECONDITION_REQUIRED", 428), CatalogOperation.EditProduct));
         Assert.Contains("10 MB", CatalogErrorMessages.For(
             new ApiException("PAYLOAD_TOO_LARGE", 413), CatalogOperation.UploadPhoto));

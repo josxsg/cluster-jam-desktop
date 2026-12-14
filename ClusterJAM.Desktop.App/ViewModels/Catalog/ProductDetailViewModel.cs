@@ -21,7 +21,7 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
         _references = references;
         _product = initialProduct;
         Editor = new ProductEditorViewModel(catalog, references, initialProduct, initialETag);
-        Variants = new ProductVariantsViewModel(catalog, initialProduct.Id, references);
+        Variants = new ProductVariantsViewModel(catalog, initialProduct.Id, references, initialProduct.Name);
         Inventory = new VariantInventoryViewModel(catalog, Variants);
         Photos = new ProductPhotosViewModel(catalog, initialProduct.Id, references, Variants, photoInteractions);
 
@@ -66,7 +66,7 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
     public string Name => _product.Name;
 
     public string TypeName =>
-        _references.Types.FirstOrDefault(type => type.Id == _product.TypeId)?.Name ?? $"Tipo #{_product.TypeId}";
+        _references.Types.FirstOrDefault(type => type.Id == _product.TypeId)?.Name ?? "Tipo sin nombre";
 
     public CatalogStatus Status => _product.Status;
 
@@ -119,6 +119,7 @@ public sealed class ProductDetailViewModel : ObservableObject, IDisposable
     private void OnProductSaved(object? sender, VersionedResource<CatalogProduct> saved)
     {
         _product = saved.Value;
+        Variants.UpdateProductName(_product.Name);
         OnPropertyChanged(nameof(Product));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(TypeName));
