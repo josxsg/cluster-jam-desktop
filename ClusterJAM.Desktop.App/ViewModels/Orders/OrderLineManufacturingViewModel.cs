@@ -18,6 +18,8 @@ public sealed class OrderLineManufacturingViewModel : ObservableObject, IDisposa
     private CancellationTokenSource? _downloadCts;
     private long _requestVersion;
     private OrderManufacturing? _manufacturing;
+    private IReadOnlyList<OrderManufacturingApplication> _frontApplications = [];
+    private IReadOnlyList<OrderManufacturingApplication> _backApplications = [];
     private string _errorMessage = "";
     private string _statusMessage = "";
     private bool _isBusy;
@@ -105,6 +107,26 @@ public sealed class OrderLineManufacturingViewModel : ObservableObject, IDisposa
     public bool HasOriginals => Originals.Count > 0;
 
     public bool HasPreviews => Previews.Count > 0;
+
+    public IReadOnlyList<OrderManufacturingApplication> FrontApplications
+    {
+        get => _frontApplications;
+        private set => SetProperty(ref _frontApplications, value);
+    }
+
+    public IReadOnlyList<OrderManufacturingApplication> BackApplications
+    {
+        get => _backApplications;
+        private set => SetProperty(ref _backApplications, value);
+    }
+
+    public string SchematicDisclaimer =>
+        "Representación esquemática de la evidencia congelada del pedido (escala uniforme y giro horario alrededor del centro; "
+        + "no representa un fotomontaje calibrado sobre la fotografía de la prenda).";
+
+    public string PreviewsSchematicNote =>
+        "Las vistas previas generadas por el servidor son esquemáticas sobre el diseño aceptado; "
+        + "no constituyen un fotomontaje calibrado sobre la fotografía de la prenda.";
 
     public string DesignSummary => Manufacturing is not null
         ? $"Diseño v{Manufacturing.DesignVersion} · "
@@ -340,6 +362,13 @@ public sealed class OrderLineManufacturingViewModel : ObservableObject, IDisposa
             Applications.Add(new OrderManufacturingApplicationRowViewModel(app, original));
         }
 
+        FrontApplications = manifest.Applications
+            .Where(app => string.Equals(app.Face.Trim(), ManufacturingFace.Front, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        BackApplications = manifest.Applications
+            .Where(app => string.Equals(app.Face.Trim(), ManufacturingFace.Back, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
         Originals.Clear();
         foreach (var original in manifest.Originals)
         {
@@ -383,9 +412,6 @@ public sealed class OrderLineManufacturingViewModel : ObservableObject, IDisposa
         }
     }
 
-    private static string ShortRevision(string revision) =>
-        revision.Length > 12 ? revision[..12] : revision;
-
     private void HandleLoadError(Exception error)
     {
         if (error is OperationCanceledException && (_disposed || _lifetime.IsCancellationRequested))
@@ -422,6 +448,8 @@ public sealed class OrderLineManufacturingViewModel : ObservableObject, IDisposa
         Applications.Clear();
         Originals.Clear();
         Previews.Clear();
+        _frontApplications = [];
+        _backApplications = [];
         _manufacturing = null;
     }
 }

@@ -1,20 +1,14 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Text.Json;
 
 namespace ClusterJAM.Desktop.Data.Configuration;
 
 public sealed class ApiSettings
 {
-    public const string DefaultBaseUrl = "https://10.130.171.203/";
+    public const string DefaultBaseUrl = "https://api.clusterjam.tech/";
 
     public string BaseUrl { get; set; } = DefaultBaseUrl;
     public int TimeoutSeconds { get; set; } = 20;
     public bool AllowInsecureLoopbackHttp
-    {
-        get; set;
-    }
-    public string? TrustedRootCertificatePath
     {
         get; set;
     }
@@ -51,31 +45,9 @@ public sealed class ApiSettings
         {
             throw new InvalidDataException("El tiempo límite debe estar entre 1 y 120 segundos.");
         }
-        if (!string.IsNullOrWhiteSpace(TrustedRootCertificatePath)
-            && (uri.Scheme != Uri.UriSchemeHttps || !IsLoopbackOrPrivateLan(uri)))
-        {
-            throw new InvalidDataException(
-                "La CA personalizada solo puede usarse con un servidor HTTPS local o de red privada.");
-        }
     }
 
     private bool IsAllowedScheme(Uri uri) =>
         uri.Scheme == Uri.UriSchemeHttps
         || (AllowInsecureLoopbackHttp && uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
-
-    private static bool IsLoopbackOrPrivateLan(Uri uri)
-    {
-        if (uri.IsLoopback)
-        {
-            return true;
-        }
-        if (!IPAddress.TryParse(uri.Host, out var address) || address.AddressFamily != AddressFamily.InterNetwork)
-        {
-            return false;
-        }
-        var bytes = address.GetAddressBytes();
-        return bytes[0] == 10
-            || (bytes[0] == 172 && bytes[1] is >= 16 and <= 31)
-            || (bytes[0] == 192 && bytes[1] == 168);
-    }
 }

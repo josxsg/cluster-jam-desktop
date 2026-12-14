@@ -19,11 +19,110 @@ public sealed class PersonalizationTemplatesContractTests
     private static readonly Guid Id = FakePersonalizationTemplatesClient.TemplateId;
     private static readonly Guid ProductId = FakeCatalogClient.ProductId;
 
+    [Fact]
+    public async Task FixedTemplateOptionsEndpointReadsFourPresetsWithRealIdsPresetNamesAndSurcharges()
+    {
+        HttpDiagnostic? diagnostic = null;
+        using var http = Http(request =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("/api/v1/template-options", request.RequestUri!.AbsolutePath);
+            Assert.Equal($"?productId={ProductId:D}&sizeId=1", request.RequestUri.Query);
+            Assert.Equal("Bearer initial", request.Headers.Authorization?.ToString());
+            Assert.False(request.Headers.Contains("If-Match"));
+            return Task.FromResult(Response(FixedOptionsJson()));
+        });
+
+        var options = await Client(http, diagnostics: item => diagnostic = item)
+            .ListTemplateOptionsAsync(ProductId, 1);
+
+        Assert.Equal(4, options.Count);
+        Assert.Equal(["template-1", "template-2", "template-3", "template-4"],
+            options.Select(item => item.Header.PresetCode));
+        Assert.Equal(["Plantilla 1", "Plantilla 2", "Plantilla 3", "Plantilla 4"],
+            options.Select(item => item.Header.PresetName));
+        Assert.Equal(FakePersonalizationTemplatesClient.TemplateId, options[0].Header.Id);
+        // Historical series number (e.g., 11) is distinct from presetName ("Plantilla 1").
+        Assert.Equal(11, options[0].Header.Number);
+        Assert.Equal(1, options[0].Header.PresetRevision);
+        Assert.Equal(500m, options[0].Header.Front.WidthMm);
+        Assert.Equal(700m, options[0].Header.Front.HeightMm);
+        Assert.Equal([6, 3, 5, 4], options.Select(item => item.Zones.Count));
+        Assert.Equal(1000, options[0].Zones[0].Sizes[0].SurchargeCents);
+        Assert.Equal(8000, options[0].Zones[3].Sizes[0].SurchargeCents);
+        Assert.Equal(2500, options[1].Zones[0].Sizes[0].SurchargeCents);
+        Assert.Equal(10000, options[1].Zones[2].Sizes[0].SurchargeCents);
+        Assert.Equal("/api/v1/template-options", diagnostic!.Route);
+    }
+
+    [Theory]
+    [InlineData("threeOptions")]
+    [InlineData("fiveOptions")]
+    [InlineData("missingPresetCode")]
+    [InlineData("missingPresetName")]
+    [InlineData("invalidPresetRevision")]
+    [InlineData("duplicateId")]
+    [InlineData("duplicatePresetCode")]
+    [InlineData("foreignProduct")]
+    [InlineData("foreignSize")]
+    public async Task FixedTemplateOptionsRejectMalformedOrIncompleteResponses(string scenario)
+    {
+        var array = JsonNode.Parse(FixedOptionsJson())!.AsArray();
+        switch (scenario)
+        {
+            case "threeOptions":
+                array.RemoveAt(3);
+                break;
+            case "fiveOptions":
+                array.Add(array[0]!.DeepClone());
+                break;
+            case "missingPresetCode":
+                array[0]!["presetCode"] = null;
+                break;
+            case "missingPresetName":
+                array[0]!["presetName"] = " ";
+                break;
+            case "invalidPresetRevision":
+                array[0]!["presetRevision"] = 0;
+                break;
+            case "duplicateId":
+                array[1]!["id"] = array[0]!["id"]!.DeepClone();
+                break;
+            case "duplicatePresetCode":
+                array[1]!["presetCode"] = array[0]!["presetCode"]!.DeepClone();
+                break;
+            case "foreignProduct":
+                array[0]!["productId"] = Guid.NewGuid();
+                break;
+            case "foreignSize":
+                array[0]!["sizeId"] = 2;
+                break;
+        }
+        using var http = Http(_ => Task.FromResult(Response(array.ToJsonString())));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Client(http).ListTemplateOptionsAsync(ProductId, 1));
+        Assert.Equal("INVALID_RESPONSE", error.Code);
+    }
+
+    [Fact]
+    public void RetiredTemplateCreationAndActivationOperationsAreAbsentFromClientAndServiceContracts()
+    {
+        var clientMethods = typeof(IPersonalizationTemplatesClient).GetMethods().Select(m => m.Name).ToArray();
+        var httpMethods = typeof(PersonalizationTemplatesHttpClient).GetMethods().Select(m => m.Name).ToArray();
+        var serviceMethods = typeof(PersonalizationTemplatesService).GetMethods().Select(m => m.Name).ToArray();
+
+        Assert.DoesNotContain("CreateTemplateAsync", clientMethods);
+        Assert.DoesNotContain("SetTemplateActiveAsync", clientMethods);
+        Assert.DoesNotContain("CreateTemplateAsync", httpMethods);
+        Assert.DoesNotContain("SetTemplateActiveAsync", httpMethods);
+        Assert.DoesNotContain("CreateTemplateAsync", serviceMethods);
+        Assert.DoesNotContain("SetTemplateActiveAsync", serviceMethods);
+        Assert.DoesNotContain("FindLatestNumberAsync", serviceMethods);
+    }
+
     [Theory]
     [InlineData("get", "/api/v1/admin/template-versions")]
     [InlineData("get", "/api/v1/admin/template-versions/{templateId}")]
-    [InlineData("put", "/api/v1/admin/template-versions/{templateId}/activation")]
-    public async Task OperationsUsePinnedContractAuthorizationExactDecimalsAndScopedEscapedQueries(
+    public async Task HistoricalReadOperationsRemainAvailableWithAuthorizationExactDecimalsAndEscapedQueries(
         string method, string route)
     {
         using var spec = JsonDocument.Parse(File.ReadAllText(
@@ -39,33 +138,23 @@ public sealed class PersonalizationTemplatesContractTests
             Assert.Equal(["productId", "sizeId"], required);
         }
         HttpDiagnostic? diagnostic = null;
-        using var http = Http(async request =>
+        using var http = Http(request =>
         {
             Assert.Equal(method, request.Method.Method.ToLowerInvariant());
             Assert.Equal(route.Replace("{templateId}", Id.ToString("D"), StringComparison.Ordinal),
                 request.RequestUri!.AbsolutePath);
             Assert.Equal("Bearer initial", request.Headers.Authorization?.ToString());
             Assert.False(request.Headers.Contains("If-Match"));
-            if (method == "put")
-            {
-                using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-                Assert.Single(body.RootElement.EnumerateObject());
-                Assert.True(body.RootElement.GetProperty("active").GetBoolean());
-            }
             if (route.EndsWith("versions", StringComparison.Ordinal))
             {
                 Assert.Equal($"?productId={ProductId:D}&sizeId=1&limit=25&cursor=a%2B%2F%3D%3F%26",
                     request.RequestUri.Query);
-                return Response(PageJson());
+                return Task.FromResult(Response(PageJson()));
             }
-            return Response(DetailJson(active: method == "put"));
+            return Task.FromResult(Response(DetailJson()));
         });
         var client = Client(http, diagnostics: item => diagnostic = item);
-        if (method == "put")
-        {
-            Assert.True((await client.SetTemplateActiveAsync(Id, true)).Header.Active);
-        }
-        else if (route.EndsWith("versions", StringComparison.Ordinal))
+        if (route.EndsWith("versions", StringComparison.Ordinal))
         {
             var result = await client.ListTemplatesAsync(ProductId, 1, 25, "a+/=?&");
             Assert.Equal("next", result.NextCursor);
@@ -188,33 +277,25 @@ public sealed class PersonalizationTemplatesContractTests
     }
 
     [Fact]
-    public async Task ActivationDoesNotRefreshAndReplayUnauthorizedWrites()
-    {
-        var calls = 0;
-        var provider = new Tokens();
-        using var http = Http(_ =>
-        {
-            calls++;
-            return Task.FromResult(Response("{}", HttpStatusCode.Unauthorized));
-        });
-        await Assert.ThrowsAsync<ApiException>(() => Client(http, provider).SetTemplateActiveAsync(Id, true));
-        Assert.Equal(1, calls);
-        Assert.Equal(0, provider.Refreshes);
-    }
-
-    [Fact]
-    public async Task ReadsRenewOnceAndDeactivationRequiresTheConfirmedTargetState()
+    public async Task FixedOptionsAndHistoricalReadsRenewUnauthorizedTokenOnce()
     {
         var provider = new Tokens();
         using var http = Http(request => Task.FromResult(request.Headers.Authorization!.Parameter == "initial"
             ? Response("{}", HttpStatusCode.Unauthorized)
-            : Response(DetailJson())));
+            : Response(request.RequestUri!.AbsolutePath.EndsWith("template-options", StringComparison.Ordinal)
+                ? FixedOptionsJson()
+                : DetailJson())));
         var client = Client(http, provider);
-        Assert.False((await client.GetTemplateAsync(Id)).Header.Active);
+        var options = await client.ListTemplateOptionsAsync(ProductId, 1);
+        Assert.Equal(4, options.Count);
         Assert.Equal(1, provider.Refreshes);
-        using var other = Http(_ => Task.FromResult(Response(DetailJson())));
-        Assert.False((await Client(other).SetTemplateActiveAsync(Id, false)).Header.Active);
-        await Assert.ThrowsAsync<ApiException>(() => Client(other).SetTemplateActiveAsync(Id, true));
+
+        var secondProvider = new Tokens();
+        using var detailHttp = Http(request => Task.FromResult(request.Headers.Authorization!.Parameter == "initial"
+            ? Response("{}", HttpStatusCode.Unauthorized)
+            : Response(DetailJson())));
+        Assert.False((await Client(detailHttp, secondProvider).GetTemplateAsync(Id)).Header.Active);
+        Assert.Equal(1, secondProvider.Refreshes);
     }
 
     [Fact]
@@ -222,9 +303,12 @@ public sealed class PersonalizationTemplatesContractTests
     {
         var fake = new FakePersonalizationTemplatesClient();
         var service = new PersonalizationTemplatesService(fake);
+        await Assert.ThrowsAsync<ArgumentException>(() => service.ListTemplateOptionsAsync(Guid.Empty, 1));
         await Assert.ThrowsAsync<ArgumentException>(() => service.ListTemplatesAsync(Guid.Empty, 1));
         foreach (var size in new[] { 0, 32768 })
         {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                service.ListTemplateOptionsAsync(ProductId, size));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ListTemplatesAsync(ProductId, size));
         }
         foreach (var limit in new[] { 0, 101 })
@@ -235,122 +319,97 @@ public sealed class PersonalizationTemplatesContractTests
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.ListTemplatesAsync(ProductId, 1, cursor: new('x', 257)));
         await Assert.ThrowsAsync<ArgumentException>(() => service.GetTemplateAsync(Guid.Empty));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.SetTemplateActiveAsync(Guid.Empty, true));
+        Assert.Empty(fake.OptionQueries);
         Assert.Empty(fake.Queries);
+
+        var options = await service.ListTemplateOptionsAsync(ProductId, 1);
+        Assert.Equal(4, options.Count);
         await service.ListTemplatesAsync(ProductId, 1, 100, " token ");
         await service.GetTemplateAsync(Id);
-        await service.SetTemplateActiveAsync(Id, false);
+        Assert.Equal((ProductId, 1), Assert.Single(fake.OptionQueries));
         Assert.Equal((ProductId, 1, 100, "token"), Assert.Single(fake.Queries));
         Assert.Equal(1, fake.Reads);
-        Assert.Equal(1, fake.Writes);
     }
 
-    [Theory]
-    [InlineData(0, "fr-FR")]
-    [InlineData(7, "es-MX")]
-    public async Task CreationUsesPinned201ContractExactCanonicalStringsAndNoAutomaticWriteReplay(
-        int expected, string culture)
+    private static string FixedOptionsJson()
     {
-        var previous = CultureInfo.CurrentCulture;
-        try
+        object Zone(string code, string side, string x, string y, string w, string h, long cents) => new
         {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-            var input = TemplateCreationFixture.Input(expected);
-            using var spec = JsonDocument.Parse(File.ReadAllText(
-                Path.Combine(AppContext.BaseDirectory, "Contracts", "personalization.v1.json")));
-            var operation = spec.RootElement.GetProperty("paths").GetProperty("/api/v1/admin/template-versions")
-                .GetProperty("post");
-            Assert.Contains("supabase-jwt", operation.GetProperty("security").ToString());
-            Assert.Equal("#/components/schemas/TemplateResponse", operation.GetProperty("responses")
-                .GetProperty("201").GetProperty("content").GetProperty("application/json")
-                .GetProperty("schema").GetProperty("$ref").GetString());
-            var properties = spec.RootElement.GetProperty("components").GetProperty("schemas")
-                .GetProperty("CreateTemplateRequest").GetProperty("required").EnumerateArray()
-                .Select(item => item.GetString()).Order().ToArray();
-            var response = JsonNode.Parse(DetailJson())!;
-            response["number"] = expected + 1;
-            HttpDiagnostic? diagnostic = null;
-            using var http = Http(async request =>
+            id = Guid.NewGuid(),
+            code,
+            side,
+            xMm = x,
+            yMm = y,
+            widthMm = w,
+            heightMm = h,
+            sizes = new[]
             {
-                Assert.Equal(HttpMethod.Post, request.Method);
-                Assert.Equal("/api/v1/admin/template-versions", request.RequestUri!.AbsolutePath);
-                Assert.Equal("Bearer initial", request.Headers.Authorization?.ToString());
-                Assert.False(request.Headers.Contains("If-Match"));
-                Assert.False(request.Headers.Contains("Idempotency-Key"));
-                using var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-                var body = document.RootElement;
-                Assert.Equal(properties, body.EnumerateObject().Select(item => item.Name).Order());
-                Assert.Equal(ProductId, body.GetProperty("productId").GetGuid());
-                Assert.Equal(1, body.GetProperty("sizeId").GetInt32());
-                Assert.Equal(expected, body.GetProperty("expectedVersion").GetInt32());
-                Assert.Equal("300.125", body.GetProperty("front").GetProperty("widthMm").GetString());
-                Assert.Equal("400", body.GetProperty("back").GetProperty("heightMm").GetString());
-                var zone = body.GetProperty("zones")[0];
-                Assert.Equal("FRONT", zone.GetProperty("side").GetString());
-                Assert.Equal("BACK", body.GetProperty("zones")[1].GetProperty("side").GetString());
-                Assert.Equal("0", zone.GetProperty("xMm").GetString());
-                Assert.Equal("1.125", zone.GetProperty("yMm").GetString());
-                Assert.False(zone.TryGetProperty("id", out _));
-                Assert.Equal("LARGE", zone.GetProperty("sizes")[2].GetProperty("label").GetString());
-                Assert.Equal(2000, zone.GetProperty("sizes")[2].GetProperty("surchargeCents").GetInt64());
-                Assert.Equal(JsonValueKind.String, zone.GetProperty("sizes")[0].GetProperty("widthMm").ValueKind);
-                return Response(response.ToJsonString(), HttpStatusCode.Created);
-            });
-            var result = await Client(http, diagnostics: item => diagnostic = item).CreateTemplateAsync(input);
-            Assert.False(result.Header.Active);
-            Assert.Equal(expected + 1, result.Header.Number);
-            Assert.Equal("/api/v1/admin/template-versions", diagnostic!.Route);
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previous;
-        }
-    }
-
-    [Theory]
-    [InlineData("productId")]
-    [InlineData("sizeId")]
-    [InlineData("number")]
-    [InlineData("active")]
-    [InlineData("zones")]
-    public async Task CreationRejectsForeignWrongVersionActiveOrMalformedResponses(string field)
-    {
-        var response = JsonNode.Parse(DetailJson())!;
-        response[field] = field switch
-        {
-            "productId" => JsonValue.Create(Guid.NewGuid()),
-            "sizeId" => JsonValue.Create(2),
-            "number" => JsonValue.Create(9),
-            "active" => JsonValue.Create(true),
-            _ => null
+                new
+                {
+                    id = Guid.NewGuid(),
+                    label = "LARGE",
+                    widthMm = w,
+                    heightMm = h,
+                    widthCm = (decimal.Parse(w, CultureInfo.InvariantCulture) / 10m).ToString("0.0000", CultureInfo.InvariantCulture),
+                    heightCm = (decimal.Parse(h, CultureInfo.InvariantCulture) / 10m).ToString("0.0000", CultureInfo.InvariantCulture),
+                    surchargeCents = cents,
+                    currency = "MXN"
+                }
+            }
         };
-        using var http = Http(_ => Task.FromResult(Response(response.ToJsonString(), HttpStatusCode.Created)));
-        var error = await Assert.ThrowsAsync<ApiException>(() => Client(http).CreateTemplateAsync(
-            TemplateCreationFixture.Input()));
-        Assert.Equal("INVALID_RESPONSE", error.Code);
-        Assert.Equal(201, error.Status);
-    }
 
-    [Theory]
-    [InlineData(401)]
-    [InlineData(409)]
-    [InlineData(422)]
-    [InlineData(503)]
-    [InlineData(200)]
-    public async Task CreationPreservesFailuresAndNeverRefreshesOrReplays(int status)
-    {
-        var calls = 0;
-        var tokens = new Tokens();
-        using var http = Http(_ =>
+        var front1 = new[]
         {
-            calls++;
-            return Task.FromResult(Response("{}", (HttpStatusCode)status));
+            Zone("front-upper-left", "FRONT", "90.000", "150.000", "100.000", "100.000", 1000),
+            Zone("front-upper-center", "FRONT", "200.000", "150.000", "100.000", "100.000", 1000),
+            Zone("front-upper-right", "FRONT", "310.000", "150.000", "100.000", "100.000", 1000),
+            Zone("front-lower", "FRONT", "100.000", "280.000", "300.000", "300.000", 8000)
+        };
+        var front2 = new[]
+        {
+            Zone("front-upper", "FRONT", "100.000", "150.000", "300.000", "150.000", 2500),
+            Zone("front-lower", "FRONT", "100.000", "330.000", "300.000", "300.000", 8000)
+        };
+        var back1 = new[]
+        {
+            Zone("back-upper", "BACK", "75.000", "100.000", "350.000", "150.000", 2500),
+            Zone("back-lower", "BACK", "75.000", "280.000", "350.000", "300.000", 8000)
+        };
+        var back2 = new[]
+        {
+            Zone("back-large", "BACK", "75.000", "100.000", "350.000", "400.000", 10000)
+        };
+
+        object Option(Guid id, int number, string code, string name, object[] zones) => new
+        {
+            id,
+            productId = ProductId,
+            sizeId = 1,
+            number,
+            active = true,
+            presetCode = code,
+            presetName = name,
+            presetRevision = 1,
+            front = new
+            {
+                widthMm = "500.000",
+                heightMm = "700.000"
+            },
+            back = new
+            {
+                widthMm = "500.000",
+                heightMm = "700.000"
+            },
+            zones
+        };
+
+        return JsonSerializer.Serialize(new[]
+        {
+            Option(FakePersonalizationTemplatesClient.TemplateId, 11, "template-1", "Plantilla 1", [.. front1, .. back1]),
+            Option(FakePersonalizationTemplatesClient.SecondOptionId, 12, "template-2", "Plantilla 2", [.. front2, .. back2]),
+            Option(FakePersonalizationTemplatesClient.ThirdOptionId, 13, "template-3", "Plantilla 3", [.. front1, .. back2]),
+            Option(FakePersonalizationTemplatesClient.FourthOptionId, 14, "template-4", "Plantilla 4", [.. front2, .. back1])
         });
-        var error = await Assert.ThrowsAsync<ApiException>(() => Client(http, tokens).CreateTemplateAsync(
-            TemplateCreationFixture.Input()));
-        Assert.Equal(status, error.Status);
-        Assert.Equal(1, calls);
-        Assert.Equal(0, tokens.Refreshes);
     }
 
     private static string DetailJson(bool active = false)

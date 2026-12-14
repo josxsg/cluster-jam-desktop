@@ -5,44 +5,92 @@ namespace ClusterJAM.Desktop.Tests;
 internal sealed class FakePersonalizationTemplatesClient : IPersonalizationTemplatesClient
 {
     public static readonly Guid TemplateId = Guid.Parse("11111111-1111-4111-8111-111111111111");
-    public static readonly Guid OtherId = Guid.Parse("22222222-2222-4222-8222-222222222222");
-    public Func<CreateTemplateInput, CancellationToken, Task<TemplateVersion>>? CreateHandler
+    public static readonly Guid SecondOptionId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    public static readonly Guid ThirdOptionId = Guid.Parse("33333333-3333-4333-8333-333333333333");
+    public static readonly Guid FourthOptionId = Guid.Parse("44444444-4444-4444-8444-444444444444");
+
+    public Func<Guid, int, CancellationToken, Task<IReadOnlyList<TemplateVersion>>>? OptionsHandler
     {
         get; set;
     }
-    public List<CreateTemplateInput> Creations { get; } = [];
 
-    public Task<TemplateVersion> CreateTemplateAsync(CreateTemplateInput input,
-        CancellationToken cancellationToken = default)
-    {
-        Creations.Add(input);
-        return CreateHandler?.Invoke(input, cancellationToken) ?? Task.FromResult(new TemplateVersion(
-            new TemplateHeader(Guid.NewGuid(), input.ProductId, input.SizeId, input.ExpectedVersion + 1,
-                false, input.Front, input.Back), input.Zones.Select(zone => new TemplateZone(Guid.NewGuid(),
-                zone.Code, zone.Side, zone.XMm, zone.YMm, zone.Dimensions, zone.Sizes.Select(size =>
-                    new TemplateAllowedSize(Guid.NewGuid(), size.Label, size.Dimensions, size.SurchargeCents, "MXN"))
-                    .ToArray())).ToArray()));
-    }
     public Func<Guid, int, string?, CancellationToken, Task<CursorPage<TemplateHeader>>>? ListHandler
     {
         get; set;
     }
+
     public Func<Guid, CancellationToken, Task<TemplateVersion>>? ReadHandler
     {
         get; set;
     }
-    public Func<Guid, bool, CancellationToken, Task<TemplateVersion>>? ActivationHandler
-    {
-        get; set;
-    }
+
+    public List<(Guid Product, int Size)> OptionQueries { get; } = [];
+
     public List<(Guid Product, int Size, int Limit, string? Cursor)> Queries { get; } = [];
+
     public int Reads
     {
         get; private set;
     }
-    public int Writes
+
+    public static IReadOnlyList<TemplateVersion> SampleFixedOptions(Guid? productId = null, int sizeId = 1)
     {
-        get; private set;
+        var pid = productId ?? FakeCatalogClient.ProductId;
+        var canvas = new TemplateDimensions(500m, 700m);
+
+        TemplateZone Zone(string code, TemplateSide side, decimal x, decimal y, decimal w, decimal h, long cents)
+        {
+            var dims = new TemplateDimensions(w, h);
+            return new TemplateZone(
+                Guid.NewGuid(),
+                code,
+                side,
+                x,
+                y,
+                dims,
+                [new TemplateAllowedSize(Guid.NewGuid(), TemplateSizeLabel.Large, dims, cents, "MXN")]);
+        }
+
+        TemplateZone[] FrontOne() =>
+        [
+            Zone("front-upper-left", TemplateSide.Front, 90m, 150m, 100m, 100m, 1000),
+            Zone("front-upper-center", TemplateSide.Front, 200m, 150m, 100m, 100m, 1000),
+            Zone("front-upper-right", TemplateSide.Front, 310m, 150m, 100m, 100m, 1000),
+            Zone("front-lower", TemplateSide.Front, 100m, 280m, 300m, 300m, 8000)
+        ];
+
+        TemplateZone[] FrontTwo() =>
+        [
+            Zone("front-upper", TemplateSide.Front, 100m, 150m, 300m, 150m, 2500),
+            Zone("front-lower", TemplateSide.Front, 100m, 330m, 300m, 300m, 8000)
+        ];
+
+        TemplateZone[] BackOne() =>
+        [
+            Zone("back-upper", TemplateSide.Back, 75m, 100m, 350m, 150m, 2500),
+            Zone("back-lower", TemplateSide.Back, 75m, 280m, 350m, 300m, 8000)
+        ];
+
+        TemplateZone[] BackTwo() =>
+        [
+            Zone("back-large", TemplateSide.Back, 75m, 100m, 350m, 400m, 10000)
+        ];
+
+        return
+        [
+            new TemplateVersion(
+                new TemplateHeader(TemplateId, pid, sizeId, 11, true, canvas, canvas, "template-1", "Plantilla 1", 1),
+                [.. FrontOne(), .. BackOne()]),
+            new TemplateVersion(
+                new TemplateHeader(SecondOptionId, pid, sizeId, 12, true, canvas, canvas, "template-2", "Plantilla 2", 1),
+                [.. FrontTwo(), .. BackTwo()]),
+            new TemplateVersion(
+                new TemplateHeader(ThirdOptionId, pid, sizeId, 13, true, canvas, canvas, "template-3", "Plantilla 3", 1),
+                [.. FrontOne(), .. BackTwo()]),
+            new TemplateVersion(
+                new TemplateHeader(FourthOptionId, pid, sizeId, 14, true, canvas, canvas, "template-4", "Plantilla 4", 1),
+                [.. FrontTwo(), .. BackOne()])
+        ];
     }
 
     public static TemplateVersion Sample(Guid? id = null, bool active = false, int number = 1)
@@ -62,6 +110,16 @@ internal sealed class FakePersonalizationTemplatesClient : IPersonalizationTempl
         ]);
     }
 
+    public Task<IReadOnlyList<TemplateVersion>> ListTemplateOptionsAsync(
+        Guid productId,
+        int sizeId,
+        CancellationToken cancellationToken = default)
+    {
+        OptionQueries.Add((productId, sizeId));
+        return OptionsHandler?.Invoke(productId, sizeId, cancellationToken)
+            ?? Task.FromResult(SampleFixedOptions(productId, sizeId));
+    }
+
     public Task<CursorPage<TemplateHeader>> ListTemplatesAsync(Guid productId, int sizeId, int limit = 20,
         string? cursor = null, CancellationToken cancellationToken = default)
     {
@@ -74,13 +132,5 @@ internal sealed class FakePersonalizationTemplatesClient : IPersonalizationTempl
     {
         Reads++;
         return ReadHandler?.Invoke(templateId, cancellationToken) ?? Task.FromResult(Sample(templateId));
-    }
-
-    public Task<TemplateVersion> SetTemplateActiveAsync(Guid templateId, bool active,
-        CancellationToken cancellationToken = default)
-    {
-        Writes++;
-        return ActivationHandler?.Invoke(templateId, active, cancellationToken)
-            ?? Task.FromResult(Sample(templateId, active));
     }
 }

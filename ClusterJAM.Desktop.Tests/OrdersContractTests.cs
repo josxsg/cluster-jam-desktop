@@ -139,6 +139,9 @@ public sealed class OrdersContractTests
             Assert.Equal("pecho-centro", app.ZoneCode);
             Assert.Equal(80.5m, app.XMm);
             Assert.Equal(200m, app.WidthMm);
+            Assert.Equal(-15.5m, app.RotationDegrees);
+            Assert.Equal(180.5m, app.CenterXMm);
+            Assert.Equal(200m, app.CenterYMm);
             var original = Assert.Single(manifest.Originals);
             Assert.Equal(FakeOrdersClient.OriginalArtifactId, original.ArtifactId);
             Assert.Equal("image/png", original.MimeType);
@@ -485,6 +488,117 @@ public sealed class OrdersContractTests
         Assert.Equal(0, tokens.RefreshCount);
     }
 
+    [Theory]
+    [InlineData("omitted", 0.0)]
+    [InlineData("null", 0.0)]
+    [InlineData("12.25", 12.25)]
+    [InlineData("-15", -15.0)]
+    [InlineData("180", 180.0)]
+    [InlineData("-180", -180.0)]
+    public async Task ManufacturingDeserializesRotationAndDefaultsHistoricalRecordsToZeroDegrees(
+        string rotationToken,
+        double expectedDegrees)
+    {
+        var rotationField = rotationToken == "omitted"
+            ? ""
+            : $", \"rotationDegrees\": {rotationToken}";
+        var json = $$"""
+            {
+                "orderId": "{{OrderId:D}}",
+                "lineId": "{{FakeOrdersClient.LineId:D}}",
+                "designId": "{{FakeOrdersClient.DesignId:D}}",
+                "designVersion": 2,
+                "designRevision": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                "previews": [],
+                "originals": [
+                    {
+                        "artifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}",
+                        "mimeType": "image/png",
+                        "sizeBytes": 102400,
+                        "widthPx": 1000,
+                        "heightPx": 800
+                    }
+                ],
+                "applications": [
+                    {
+                        "applicationId": "{{FakeOrdersClient.ApplicationId:D}}",
+                        "face": "ESPALDA",
+                        "zoneCode": "back-large",
+                        "xMm": 190,
+                        "yMm": 370,
+                        "widthMm": 120,
+                        "heightMm": 96,
+                        "originalArtifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}"{{rotationField}}
+                    }
+                ]
+            }
+            """;
+
+        using var http = new HttpClient(new DelegateHandler((_, _) =>
+            Task.FromResult(JsonResponse(HttpStatusCode.OK, json))))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+        var client = new OrdersHttpClient(new AuthenticatedApiExecutor(
+            new ApiHttpTransport(http), new StaticTokenProvider("admin-access-token")));
+
+        var manifest = await client.GetLineManufacturingAsync(OrderId, FakeOrdersClient.LineId);
+        var app = Assert.Single(manifest.Applications);
+        Assert.Equal(ManufacturingFace.Back, app.Face);
+        Assert.Equal("back-large", app.ZoneCode);
+        Assert.Equal(190m, app.XMm);
+        Assert.Equal(370m, app.YMm);
+        Assert.Equal(120m, app.WidthMm);
+        Assert.Equal(96m, app.HeightMm);
+        Assert.Equal(250m, app.CenterXMm);
+        Assert.Equal(418m, app.CenterYMm);
+        Assert.Equal((decimal)expectedDegrees, app.RotationDegrees);
+    }
+
+    [Theory]
+    [InlineData("180.001")]
+    [InlineData("-180.5")]
+    [InlineData("360")]
+    public async Task ManufacturingRejectsOutOfRangeRotationDegrees(string invalidRotation)
+    {
+        var json = $$"""
+            {
+                "orderId": "{{OrderId:D}}",
+                "lineId": "{{FakeOrdersClient.LineId:D}}",
+                "designId": "{{FakeOrdersClient.DesignId:D}}",
+                "designVersion": 2,
+                "designRevision": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                "previews": [],
+                "originals": [],
+                "applications": [
+                    {
+                        "applicationId": "{{FakeOrdersClient.ApplicationId:D}}",
+                        "face": "FRENTE",
+                        "zoneCode": "front-lower",
+                        "xMm": 190,
+                        "yMm": 370,
+                        "widthMm": 120,
+                        "heightMm": 120,
+                        "originalArtifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}",
+                        "rotationDegrees": {{invalidRotation}}
+                    }
+                ]
+            }
+            """;
+
+        using var http = new HttpClient(new DelegateHandler((_, _) =>
+            Task.FromResult(JsonResponse(HttpStatusCode.OK, json))))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+        var client = new OrdersHttpClient(new AuthenticatedApiExecutor(
+            new ApiHttpTransport(http), new StaticTokenProvider("admin-access-token")));
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            client.GetLineManufacturingAsync(OrderId, FakeOrdersClient.LineId));
+        Assert.Equal("INVALID_RESPONSE", error.Code);
+    }
+
     private static JsonDocument LoadSpec()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Contracts", "orders.v1.json");
@@ -536,7 +650,8 @@ public sealed class OrdersContractTests
                             "yMm": 100,
                             "widthMm": 200,
                             "heightMm": 200,
-                            "originalArtifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}"
+                            "originalArtifactId": "{{FakeOrdersClient.OriginalArtifactId:D}}",
+                            "rotationDegrees": -15.5
                         }
                     ]
                 }

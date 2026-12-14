@@ -10,7 +10,10 @@ internal sealed record TemplateHeaderDto(
     bool? Active,
     TemplateDimensionsDto? Front,
     TemplateDimensionsDto? Back,
-    IReadOnlyList<TemplateZoneDto>? Zones);
+    IReadOnlyList<TemplateZoneDto>? Zones,
+    string? PresetCode = null,
+    string? PresetName = null,
+    int? PresetRevision = null);
 
 internal sealed record TemplateZoneDto(
     Guid? Id,

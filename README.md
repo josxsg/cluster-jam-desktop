@@ -18,9 +18,11 @@ dotnet run --project ClusterJAM.Desktop.App
 
 ## Configuration
 
-`ClusterJAM.Desktop.App/appsettings.json` defaults to the VM A Nginx gateway at
-`https://10.130.171.203/` (HTTPS port 443). Installed clients need a LAN/VPN route
-to this private address. The API URL is the gateway root, not a microservice port.
+`ClusterJAM.Desktop.App/appsettings.json` defaults to the public gateway at
+`https://api.clusterjam.tech/` (HTTPS port 443). The API URL is the gateway root,
+not a microservice port. HTTPS uses the Windows certificate authorities with
+normal certificate chain and hostname validation. The application bundles no
+certificate and does not override TLS trust or modify Windows certificate stores.
 Set `CLUSTERJAM_API_BASE_URL` to override the gateway address. Use its HTTPS
 root URL without `/api/v1`, credentials or query parameters.
 
@@ -29,28 +31,18 @@ For local development, create an untracked `appsettings.local.json` alongside
 
 ```json
 {
-    "baseUrl": "https://localhost:8443/",
+    "baseUrl": "http://127.0.0.1:8000/",
     "timeoutSeconds": 20,
-    "trustedRootCertificatePath": "<absolute-path-to-development-ca.crt>"
+    "allowInsecureLoopbackHttp": true
 }
 ```
 
-The public `ClusterJAM-Local-CA` certificate is embedded in Data for the exact
-default gateway origin only. Its SHA-1 certificate identifier is
-`D8F348784346D634EBD123600DCFC9EC933E966B`; it expires on 2027-12-10. It contains
-no private key and is not installed into Windows certificate stores. TLS still
-verifies the server's IP/name, chain, signature and validity. A server certificate
-for this URL must include `10.130.171.203` as an IP subject alternative name.
-
-An explicit `trustedRootCertificatePath` overrides the bundled CA for local
-development or private IPv4 networks. Other gateway overrides and the independent
-signed-media client use Windows trust. The private CA policy uses `NoCheck` for
-revocation because this deployment has no configured revocation service; expiry
-and name checks remain active. CA rotation requires a reviewed client update.
-Only this reviewed public CA is tracked and embedded. Other certificates, private
-keys, credentials and local settings remain excluded from Git and publishing.
-An existing local settings file or environment variable takes precedence over
-the shipped URL; retain or adjust those overrides deliberately when developing.
+Plain HTTP is permitted only for loopback when explicitly enabled for local
+development. HTTPS overrides and the independent signed-media client also use
+Windows trust. Local settings and credentials remain excluded from Git and
+publishing. An existing local settings file or environment variable takes
+precedence over the shipped URL; remove or update stale overrides when switching
+back to the public gateway.
 
 ## Scope and structure
 
@@ -258,7 +250,7 @@ With the backend running, optional smoke checks are available:
 
 ```powershell
 ./tools/Test-LocalAuth.ps1 -BaseUri http://localhost:8080/
-dotnet run --project tools/ClusterJAM.Desktop.SmokeChecks -- https://localhost:8443/ '<development-ca-path>'
+dotnet run --project tools/ClusterJAM.Desktop.SmokeChecks -- https://api.clusterjam.tech/
 ```
 
 The HTTP script permits plain HTTP only on loopback. Smoke checks use invalid

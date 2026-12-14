@@ -15,17 +15,31 @@ public sealed record OrderManufacturingApplicationRowViewModel(
 
     public string ZoneCode => Application.ZoneCode;
 
+    public decimal RotationDegrees => Application.RotationDegrees;
+
+    public decimal CenterXMm => Application.CenterXMm;
+
+    public decimal CenterYMm => Application.CenterYMm;
+
     public string PositionMmText => string.Create(
         CultureInfo.InvariantCulture,
-        $"X: {Application.XMm:0.##} mm · Y: {Application.YMm:0.##} mm");
+        $"X: {Application.XMm:0.###} mm · Y: {Application.YMm:0.###} mm");
+
+    public string CenterMmText => string.Create(
+        CultureInfo.InvariantCulture,
+        $"Centro: X {Application.CenterXMm:0.###} · Y {Application.CenterYMm:0.###} mm");
 
     public string DimensionsMmText => string.Create(
         CultureInfo.InvariantCulture,
-        $"{Application.WidthMm:0.##} × {Application.HeightMm:0.##} mm");
+        $"{Application.WidthMm:0.###} × {Application.HeightMm:0.###} mm");
 
     public string DimensionsCmText => string.Create(
         CultureInfo.InvariantCulture,
-        $"{Application.WidthMm / 10m:0.##} × {Application.HeightMm / 10m:0.##} cm");
+        $"{Application.WidthMm / 10m:0.###} × {Application.HeightMm / 10m:0.###} cm");
+
+    public string RotationText => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{Application.RotationDegrees:0.###}°");
 
     public string OriginalSummary => Original is not null
         ? $"{FormatMime(Original.MimeType)} · {Original.WidthPx} × {Original.HeightPx} px · {FormatBytes(Original.SizeBytes)}"

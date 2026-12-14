@@ -40,7 +40,7 @@ $forbidden = @($files | Where-Object {
 })
 if ($forbidden.Count -gt 0) { throw "Forbidden package files: $($forbidden.Name -join ', ')." }
 $settings = Get-Content -LiteralPath (Join-Path $publish 'appsettings.json') -Raw | ConvertFrom-Json
-if (@($settings.PSObject.Properties.Name).Count -ne 2 -or $settings.baseUrl -ne 'https://10.130.171.203/' -or $settings.timeoutSeconds -ne 20) {
+if (@($settings.PSObject.Properties.Name).Count -ne 2 -or $settings.baseUrl -ne 'https://api.clusterjam.tech/' -or $settings.timeoutSeconds -ne 20) {
     throw 'Only the approved gateway configuration may be packaged; local settings and credentials are prohibited.'
 }
 foreach ($required in @('ClusterJAM.Desktop.App.exe', 'ClusterJAM.Desktop.Business.dll', 'ClusterJAM.Desktop.Data.dll', 'coreclr.dll', 'PresentationFramework.dll')) {
