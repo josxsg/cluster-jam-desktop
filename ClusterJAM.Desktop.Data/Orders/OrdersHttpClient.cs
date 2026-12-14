@@ -308,7 +308,8 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
             RequireNonNegative(dto.YMm, statusCode),
             RequirePositive(dto.WidthMm, statusCode),
             RequirePositive(dto.HeightMm, statusCode),
-            RequireGuid(dto.OriginalArtifactId, statusCode));
+            RequireGuid(dto.OriginalArtifactId, statusCode),
+            RequireRotation(dto.RotationDegrees, statusCode));
 
     private static T RequireValue<T>(T? value, int statusCode) where T : class =>
         value ?? throw new ApiException("INVALID_RESPONSE", statusCode);
@@ -333,6 +334,17 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
 
     private static decimal RequirePositive(decimal? value, int statusCode) =>
         value is > 0m ? value.Value : throw new ApiException("INVALID_RESPONSE", statusCode);
+
+    private static decimal RequireRotation(decimal? value, int statusCode)
+    {
+        if (value is null)
+        {
+            return 0m;
+        }
+        return value.Value is >= -180m and <= 180m
+            ? value.Value
+            : throw new ApiException("INVALID_RESPONSE", statusCode);
+    }
 
     private static Uri RequireHttpsUri(string? value, int statusCode)
     {

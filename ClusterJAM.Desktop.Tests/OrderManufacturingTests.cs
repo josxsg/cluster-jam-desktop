@@ -99,8 +99,13 @@ public sealed class OrderManufacturingTests
         Assert.Equal("Frente", app.FaceLabel);
         Assert.Equal("pecho-centro", app.ZoneCode);
         Assert.Equal("X: 80.5 mm · Y: 100 mm", app.PositionMmText);
+        Assert.Equal("Centro: X 180.5 · Y 200 mm", app.CenterMmText);
         Assert.Equal("200 × 200 mm", app.DimensionsMmText);
         Assert.Equal("20 × 20 cm", app.DimensionsCmText);
+        Assert.Equal(0m, app.RotationDegrees);
+        Assert.Equal("0°", app.RotationText);
+        Assert.Single(mfg.FrontApplications);
+        Assert.Empty(mfg.BackApplications);
         Assert.Contains("PNG", app.OriginalSummary);
         Assert.Contains("2.15 MB", app.OriginalSummary);
         Assert.Single(mfg.Originals);
@@ -261,6 +266,78 @@ public sealed class OrderManufacturingTests
         mfgDownloadErrors.Dispose();
         await mfgDownloadErrors.LoadAsync();
         await mfgDownloadErrors.DownloadArtifactAsync(orphanArtifact);
+    }
+
+    [Fact]
+    public async Task ManufacturingPreservesRotatedPlacementCenterDimensionsAndSchematicFaceSplit()
+    {
+        var backAppId = Guid.NewGuid();
+        var rotatedFront = new OrderManufacturingApplication(
+            FakeOrdersClient.ApplicationId,
+            ManufacturingFace.Front,
+            "front-lower",
+            190m,
+            370m,
+            120m,
+            90m,
+            FakeOrdersClient.OriginalArtifactId,
+            12.5m);
+        var rotatedBack = new OrderManufacturingApplication(
+            backAppId,
+            ManufacturingFace.Back,
+            "back-large",
+            125m,
+            150m,
+            250m,
+            300m,
+            FakeOrdersClient.OriginalArtifactId,
+            -15m);
+
+        var manifest = FakeOrdersClient.CreateSampleManufacturing() with
+        {
+            Applications = [rotatedFront, rotatedBack]
+        };
+        var fake = new FakeOrdersClient
+        {
+            GetLineManufacturingAsyncHandler = (_, _, _) => Task.FromResult(manifest)
+        };
+        var service = new OrdersService(fake, new FakeMediaDownloader());
+        var order = FakeOrdersClient.CreateSamplePickupDetail();
+        using var mfg = new OrderLineManufacturingViewModel(service, order.OrderId, order.Folio, order.Lines[0],
+            new FakeOrderArtifactInteractionService());
+
+        await mfg.LoadAsync();
+
+        Assert.Equal(2, mfg.Applications.Count);
+        Assert.Single(mfg.FrontApplications);
+        Assert.Single(mfg.BackApplications);
+
+        var frontRow = mfg.Applications[0];
+        Assert.Equal("Frente", frontRow.FaceLabel);
+        Assert.Equal("front-lower", frontRow.ZoneCode);
+        Assert.Equal(250m, frontRow.CenterXMm);
+        Assert.Equal(415m, frontRow.CenterYMm);
+        Assert.Equal("X: 190 mm · Y: 370 mm", frontRow.PositionMmText);
+        Assert.Equal("Centro: X 250 · Y 415 mm", frontRow.CenterMmText);
+        Assert.Equal("120 × 90 mm", frontRow.DimensionsMmText);
+        Assert.Equal("12 × 9 cm", frontRow.DimensionsCmText);
+        Assert.Equal(12.5m, frontRow.RotationDegrees);
+        Assert.Equal("12.5°", frontRow.RotationText);
+
+        var backRow = mfg.Applications[1];
+        Assert.Equal("Espalda", backRow.FaceLabel);
+        Assert.Equal("back-large", backRow.ZoneCode);
+        Assert.Equal(250m, backRow.CenterXMm);
+        Assert.Equal(300m, backRow.CenterYMm);
+        Assert.Equal("-15°", backRow.RotationText);
+
+        Assert.Contains("esquemática", mfg.SchematicDisclaimer);
+        Assert.Contains("fotomontaje", mfg.PreviewsSchematicNote);
+        var bounds = ClusterJAM.Desktop.App.Views.Orders.ManufacturingFaceDiagram.ComputePlaneBounds([rotatedFront]);
+        Assert.Equal((500.0, 700.0), bounds);
+        var expanded = ClusterJAM.Desktop.App.Views.Orders.ManufacturingFaceDiagram.ComputePlaneBounds(
+            [rotatedFront with { XMm = 450m, WidthMm = 150m, YMm = 600m, HeightMm = 200m }]);
+        Assert.Equal((600.0, 800.0), expanded);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

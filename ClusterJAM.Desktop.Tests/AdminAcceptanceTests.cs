@@ -76,7 +76,7 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
             Assert.Empty(catalog.Products.FilteredProducts);
             Assert.Null(reports.Financial.Value);
             Assert.Null(dashboard.DailyChart);
-            Assert.Empty(templates.Templates);
+            Assert.Empty(templates.Options);
             Assert.Empty(bindings.Errors);
         }
         finally { window.Close(); }

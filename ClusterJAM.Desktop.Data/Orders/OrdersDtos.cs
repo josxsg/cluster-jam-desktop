@@ -522,6 +522,11 @@ internal sealed class OrderManufacturingApplicationDto
     {
         get; set;
     }
+
+    public decimal? RotationDegrees
+    {
+        get; set;
+    }
 }
 
 internal sealed class OrderArtifactDownloadDto

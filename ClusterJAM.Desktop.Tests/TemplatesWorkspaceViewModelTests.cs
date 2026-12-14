@@ -23,51 +23,54 @@ namespace ClusterJAM.Desktop.Tests;
 public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
 {
     [Fact]
-    public Task BrowsesScopedPagesReadsGeometryAndConfirmsBothActivationStates() => wpf.RunAsync(async () =>
+    public Task ReadsFourFixedOptionsSwitchesBetweenThemAndDisplaysZonesAndSurchargesWithoutMutations() =>
+        wpf.RunAsync(async () =>
     {
-        var fake = new FakePersonalizationTemplatesClient
-        {
-            ListHandler = (_, _, cursor, _) => Task.FromResult(new CursorPage<TemplateHeader>(
-                [FakePersonalizationTemplatesClient.Sample(number: cursor is null ? 2 : 1).Header],
-                cursor is null ? "next" : null))
-        };
+        var fake = new FakePersonalizationTemplatesClient();
         using var vm = Workspace(fake);
         Assert.False(vm.SearchCommand.CanExecute(null));
         await Ready(vm);
-        Assert.False(vm.PreviousPageCommand.CanExecute(null));
+        Assert.True(vm.SearchCommand.CanExecute(null));
+
         await vm.SearchCommand.ExecuteAsync();
-        Assert.Equal(2, Assert.Single(vm.Templates).Number);
-        await vm.NextPageCommand.ExecuteAsync();
-        Assert.Equal("next", fake.Queries[^1].Cursor);
-        Assert.Contains("Página 2", vm.PageLabel);
-        Assert.False(vm.NextPageCommand.CanExecute(null));
-        await vm.PreviousPageCommand.ExecuteAsync();
-        Assert.Null(fake.Queries[^1].Cursor);
-        vm.SelectedTemplate = vm.Templates[0];
-        await vm.ReadDetailCommand.ExecuteAsync();
-        Assert.Equal(2, vm.Zones.Count);
-        Assert.Equal("Frente", vm.Zones[0].SideLabel);
-        Assert.Equal("Espalda", vm.Zones[1].SideLabel);
-        Assert.Contains("1.125", vm.Zones[0].Geometry);
-        Assert.Contains("Pequeño", vm.Zones[0].AllowedSizes);
-        Assert.Contains("Mediano", vm.Zones[0].AllowedSizes);
-        Assert.Contains("Grande", vm.Zones[0].AllowedSizes);
-        Assert.Contains("300.125", vm.DetailSummary);
-        Assert.Equal("Activar versión", vm.ActivationLabel);
-        await vm.ToggleActiveCommand.ExecuteAsync();
-        Assert.True(vm.Detail!.Header.Active);
-        Assert.True(vm.SelectedTemplate!.Active);
-        Assert.Equal("Desactivar versión", vm.ActivationLabel);
-        Assert.Contains("activa", vm.SuccessMessage);
-        await vm.ToggleActiveCommand.ExecuteAsync();
-        Assert.False(vm.Detail!.Header.Active);
-        Assert.Equal(2, fake.Writes);
-        Assert.Contains("inactiva", vm.SuccessMessage);
-        Assert.Equal((FakeCatalogClient.ProductId, 1, 20, (string?)null), fake.Queries[0]);
+
+        Assert.Equal((FakeCatalogClient.ProductId, 1), Assert.Single(fake.OptionQueries));
+        Assert.Empty(fake.Queries);
+        Assert.Equal(0, fake.Reads);
+        Assert.Equal(4, vm.Options.Count);
+        Assert.Equal(["Plantilla 1", "Plantilla 2", "Plantilla 3", "Plantilla 4"],
+            vm.Options.Select(item => item.DisplayName));
+        Assert.Equal(FakePersonalizationTemplatesClient.TemplateId, vm.Options[0].TemplateId);
+        Assert.Same(vm.Options[0], vm.SelectedOption);
+
+        // Option 1: 4 front zones (3x 10x10=$10, 1x 30x30=$80) + 2 back zones (35x15=$25, 35x30=$80).
+        Assert.Equal(4, vm.FrontZones.Count);
+        Assert.Equal(2, vm.BackZones.Count);
+        Assert.Equal(6, vm.Zones.Count);
+        Assert.Contains("Plantilla 1", vm.DetailSummary);
+        Assert.Contains(FakePersonalizationTemplatesClient.TemplateId.ToString("D"), vm.DetailSummary);
+        Assert.DoesNotContain("Versión 11", vm.DetailSummary);
+        Assert.Contains("$10.00 MXN", vm.Zones[0].SurchargeText);
+        Assert.Contains("$80.00 MXN", vm.Zones[3].SurchargeText);
+        Assert.Contains("$25.00 MXN", vm.Zones[4].SurchargeText);
+
+        // Switch to Option 2: 2 front zones (30x15=$25, 30x30=$80) + 1 back zone (35x40=$100).
+        vm.SelectedOption = vm.Options[1];
+        Assert.Equal(2, vm.FrontZones.Count);
+        Assert.Single(vm.BackZones);
+        Assert.Equal(3, vm.Zones.Count);
+        Assert.Contains("Plantilla 2", vm.DetailSummary);
+        Assert.Contains("$100.00 MXN", vm.Zones[2].SurchargeText);
+        Assert.Contains("Reducir el tamaño del estampado no reduce el recargo", vm.PricingNote);
+
+        // No extra HTTP calls when switching among the already-loaded fixed options.
+        Assert.Single(fake.OptionQueries);
+        Assert.Empty(fake.Queries);
+        Assert.Equal(0, fake.Reads);
     });
 
     [Fact]
-    public Task MoreProductsPreserveFiltersAndReloadCatalogResetsTheSeries() => wpf.RunAsync(async () =>
+    public Task MoreProductsPreserveFiltersAndReloadCatalogResetsOptions() => wpf.RunAsync(async () =>
     {
         var cursor = Guid.NewGuid();
         var second = new CatalogProduct(Guid.NewGuid(), 1, "Sudadera", null, CatalogStatus.Retired);
@@ -84,11 +87,16 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
         Assert.Equal(2, vm.Products.Count);
         Assert.Same(first, vm.SelectedProduct);
         Assert.False(vm.MoreProductsCommand.CanExecute(null));
+
         await vm.SearchCommand.ExecuteAsync();
+        Assert.Equal(4, vm.Options.Count);
+
         vm.SelectedSize = vm.Sizes[1];
-        Assert.Empty(vm.Templates);
-        Assert.Null(vm.Detail);
-        Assert.Contains("No hay versiones", vm.EmptyMessage);
+        Assert.Empty(vm.Options);
+        Assert.Null(vm.SelectedOption);
+        Assert.Empty(vm.Zones);
+        Assert.Contains("No hay opciones", vm.EmptyMessage);
+
         await vm.ReloadCatalogCommand.ExecuteAsync();
         Assert.Null(vm.SelectedProduct);
         Assert.Null(vm.SelectedSize);
@@ -96,64 +104,40 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
         Assert.False(vm.SearchCommand.CanExecute(null));
     });
 
-    [Fact]
-    public Task EmptySeriesAndCatalogFailuresHaveRecoverableStates() => wpf.RunAsync(async () =>
-    {
-        var catalog = new FakeCatalogClient { Failure = new ApiException("CONNECTION_FAILED", 0) };
-        var fake = new FakePersonalizationTemplatesClient
-        {
-            ListHandler = (_, _, _, _) => Task.FromResult(new CursorPage<TemplateHeader>([], null))
-        };
-        using var vm = Workspace(fake, catalog);
-        await vm.OnActivatedAsync();
-        Assert.NotEmpty(vm.ErrorMessage);
-        Assert.Empty(vm.Products);
-        Assert.False(vm.IsBusy);
-        catalog.Failure = null;
-        await Ready(vm);
-        await vm.OnActivatedAsync();
-        Assert.Equal(2, catalog.ReferencesCallCount);
-        await vm.SearchCommand.ExecuteAsync();
-        Assert.Empty(vm.Templates);
-        Assert.Contains("No hay versiones", vm.SuccessMessage);
-        Assert.False(vm.ReadDetailCommand.CanExecute(null));
-    });
-
     [Theory]
     [InlineData(400)]
     [InlineData(401)]
     [InlineData(403)]
     [InlineData(404)]
-    [InlineData(409)]
+    [InlineData(405)]
     [InlineData(422)]
     [InlineData(429)]
     [InlineData(503)]
     [InlineData(0)]
-    public Task FailedActivationRequiresReadingServerStateBeforeAnotherWrite(int status) => wpf.RunAsync(async () =>
+    public Task OptionLookupFailuresSurfaceSafeMessagesAndRecoverOnRetry(int status) => wpf.RunAsync(async () =>
     {
         var fake = new FakePersonalizationTemplatesClient
         {
-            ActivationHandler = (_, _, _) => throw new ApiException("FAILURE", status)
+            OptionsHandler = (_, _, _) => throw new ApiException("FAILURE", status)
         };
         using var vm = Workspace(fake);
         await Ready(vm);
-        await Read(vm);
-        await vm.ToggleActiveCommand.ExecuteAsync();
+        await vm.SearchCommand.ExecuteAsync();
         Assert.NotEmpty(vm.ErrorMessage);
-        Assert.Contains("No se confirmó", vm.ErrorMessage);
-        Assert.False(vm.ToggleActiveCommand.CanExecute(null));
-        await vm.ToggleActiveCommand.ExecuteAsync();
-        Assert.Equal(1, fake.Writes);
-        await vm.ReadDetailCommand.ExecuteAsync();
-        Assert.True(vm.ToggleActiveCommand.CanExecute(null));
+        Assert.Empty(vm.Options);
+        Assert.Null(vm.SelectedOption);
+        Assert.False(vm.IsBusy);
+
+        fake.OptionsHandler = null;
+        await vm.SearchCommand.ExecuteAsync();
         Assert.Empty(vm.ErrorMessage);
+        Assert.Equal(4, vm.Options.Count);
+        Assert.NotNull(vm.SelectedOption);
     });
 
     [Theory]
     [InlineData("catalog")]
-    [InlineData("list")]
-    [InlineData("detail")]
-    [InlineData("activation")]
+    [InlineData("options")]
     public Task LogoutInvalidatesLateResponsesEvenIfProviderIgnoresCancellation(string operation) =>
         wpf.RunAsync(async () =>
         {
@@ -170,38 +154,12 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
             else
             {
                 await Ready(vm);
-                if (operation == "list")
+                fake.OptionsHandler = async (productId, sizeId, _) =>
                 {
-                    fake.ListHandler = async (_, _, _, _) =>
-                    {
-                        await release.Task;
-                        return new CursorPage<TemplateHeader>(
-                            [FakePersonalizationTemplatesClient.Sample().Header], null);
-                    };
-                    pending = vm.SearchCommand.ExecuteAsync();
-                }
-                else
-                {
-                    await Read(vm);
-                    if (operation == "detail")
-                    {
-                        fake.ReadHandler = async (_, _) =>
-                        {
-                            await release.Task;
-                            return FakePersonalizationTemplatesClient.Sample();
-                        };
-                        pending = vm.ReadDetailCommand.ExecuteAsync();
-                    }
-                    else
-                    {
-                        fake.ActivationHandler = async (_, _, _) =>
-                        {
-                            await release.Task;
-                            return FakePersonalizationTemplatesClient.Sample(active: true);
-                        };
-                        pending = vm.ToggleActiveCommand.ExecuteAsync();
-                    }
-                }
+                    await release.Task;
+                    return FakePersonalizationTemplatesClient.SampleFixedOptions(productId, sizeId);
+                };
+                pending = vm.SearchCommand.ExecuteAsync();
             }
             Assert.True(vm.IsBusy);
             vm.OnSessionEnded();
@@ -209,12 +167,13 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
             await pending;
             Assert.Empty(vm.Products);
             Assert.Empty(vm.Sizes);
-            Assert.Empty(vm.Templates);
+            Assert.Empty(vm.Options);
             Assert.Empty(vm.Zones);
+            Assert.Empty(vm.FrontZones);
+            Assert.Empty(vm.BackZones);
             Assert.Null(vm.SelectedProduct);
             Assert.Null(vm.SelectedSize);
-            Assert.Null(vm.SelectedTemplate);
-            Assert.Null(vm.Detail);
+            Assert.Null(vm.SelectedOption);
             Assert.Empty(vm.ErrorMessage);
             Assert.Empty(vm.SuccessMessage);
             Assert.False(vm.IsBusy);
@@ -223,54 +182,47 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
             {
                 catalog.BeforeReferences = null;
             }
+            else
+            {
+                fake.OptionsHandler = null;
+            }
             await Ready(vm);
             Assert.NotEmpty(vm.Products);
         });
 
     [Fact]
-    public Task ChangingSeriesOrVersionCannotDisplayAnOlderDetail() => wpf.RunAsync(async () =>
+    public Task ChangingProductOrSizeCancelsInFlightOptionsAndIgnoresLateResponse() => wpf.RunAsync(async () =>
     {
-        var release = new TaskCompletionSource<TemplateVersion>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var fake = new FakePersonalizationTemplatesClient { ReadHandler = (_, _) => release.Task };
+        var release = new TaskCompletionSource<IReadOnlyList<TemplateVersion>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var fake = new FakePersonalizationTemplatesClient { OptionsHandler = (_, _, _) => release.Task };
         using var vm = Workspace(fake);
         await Ready(vm);
-        await vm.SearchCommand.ExecuteAsync();
-        vm.SelectedTemplate = vm.Templates[0];
-        var pending = vm.ReadDetailCommand.ExecuteAsync();
-        vm.SelectedTemplate = FakePersonalizationTemplatesClient.Sample(
-            FakePersonalizationTemplatesClient.OtherId).Header;
-        release.SetResult(FakePersonalizationTemplatesClient.Sample());
-        await pending;
-        Assert.Null(vm.Detail);
-        Assert.Empty(vm.Zones);
-        vm.SelectedProduct = null;
-        Assert.Empty(vm.Templates);
-        Assert.False(vm.SearchCommand.CanExecute(null));
-    });
+        var pending = vm.SearchCommand.ExecuteAsync();
+        Assert.True(vm.IsBusy);
 
-    [Fact]
-    public Task ForeignSeriesDetailIsRejectedAndUnexpectedErrorsDoNotLeakMessages() => wpf.RunAsync(async () =>
-    {
-        var sample = FakePersonalizationTemplatesClient.Sample();
-        var fake = new FakePersonalizationTemplatesClient
-        {
-            ReadHandler = (_, _) => Task.FromResult(sample with
-            {
-                Header = sample.Header with
-                {
-                    ProductId = Guid.NewGuid()
-                }
-            })
-        };
-        using var vm = Workspace(fake);
-        await Ready(vm);
-        await Read(vm);
-        Assert.Null(vm.Detail);
+        // User changes size before the first response arrives.
+        vm.SelectedSize = vm.Sizes[1];
+        Assert.False(vm.IsBusy);
+        release.SetResult(FakePersonalizationTemplatesClient.SampleFixedOptions(FakeCatalogClient.ProductId, 1));
+        await pending;
+
+        Assert.Empty(vm.Options);
+        Assert.Null(vm.SelectedOption);
+        Assert.Empty(vm.Zones);
+
+        // Foreign product/size response is rejected cleanly and internal IO errors do not leak.
+        fake.OptionsHandler = (_, _, _) => Task.FromResult(
+            FakePersonalizationTemplatesClient.SampleFixedOptions(Guid.NewGuid(), 2));
+        await vm.SearchCommand.ExecuteAsync();
+        Assert.Empty(vm.Options);
         Assert.NotEmpty(vm.ErrorMessage);
-        fake.ReadHandler = (_, _) => throw new IOException("private-connection-detail");
-        await vm.ReadDetailCommand.ExecuteAsync();
+
+        fake.OptionsHandler = (_, _, _) => throw new IOException("private-db-connection");
+        await vm.SearchCommand.ExecuteAsync();
         Assert.DoesNotContain("private", vm.ErrorMessage);
         Assert.False(vm.IsBusy);
+
         vm.Dispose();
         vm.Dispose();
         await vm.OnActivatedAsync();
@@ -280,7 +232,7 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
     [Theory]
     [InlineData(1180, 780)]
     [InlineData(820, 620)]
-    public Task ModuleRendersSupportsKeyboardAndClearsStateOnShellLogout(int width, int height) =>
+    public Task ReadOnlyFixedTemplatesModuleRendersDiagramsWithoutBindingErrorsAndClearsOnLogout(int width, int height) =>
         wpf.RunAsync(async () =>
         {
             using var listener = new BindingListener();
@@ -299,9 +251,10 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
                 Assert.Equal("", shell.TemplatesNavTag);
                 shell.SelectModuleCommand.Execute("Templates");
                 await Ready(vm);
-                await Read(vm);
+                await vm.SearchCommand.ExecuteAsync();
                 Assert.Equal("Active", shell.TemplatesNavTag);
                 Assert.Equal("Plantillas y zonas", shell.ActiveSectionTitle);
+
                 window.Width = width;
                 window.Height = height;
                 var content = (FrameworkElement)window.Content;
@@ -309,14 +262,22 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
                 content.Arrange(new Rect(0, 0, width, height));
                 content.UpdateLayout();
                 await Dispatcher.Yield(DispatcherPriority.Background);
+
                 var view = Find<TemplatesWorkspaceView>(content);
                 Assert.NotNull(view);
                 var selector = (ComboBox)view.FindName("ProductSelector");
                 Assert.True(selector.Focusable);
                 Assert.True(KeyboardNavigation.GetIsTabStop(selector));
-                await vm.ToggleActiveCommand.ExecuteAsync();
-                await Dispatcher.Yield(DispatcherPriority.Background);
-                Assert.True(vm.Detail!.Header.Active);
+                Assert.NotNull(view.FindName("FrontDiagram") as TemplateFaceDiagram);
+                Assert.NotNull(view.FindName("BackDiagram") as TemplateFaceDiagram);
+                Assert.NotNull(view.FindName("ZonesGrid") as DataGrid);
+
+                // Verify no retired create/activate buttons exist in the visual tree.
+                var buttons = FindAll<Button>(view).Select(b => b.Content?.ToString() ?? "").ToArray();
+                Assert.DoesNotContain(buttons, text => text.Contains("Nueva versión", StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain(buttons, text => text.Contains("Activar", StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain(buttons, text => text.Contains("Desactivar", StringComparison.OrdinalIgnoreCase));
+
                 Assert.Empty(listener.Errors);
                 var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(content);
@@ -327,10 +288,12 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
                 {
                     encoder.Save(output);
                 }
+
                 await shell.LogoutCommand.ExecuteAsync();
                 Assert.Empty(vm.Products);
-                Assert.Empty(vm.Templates);
-                Assert.Null(vm.Detail);
+                Assert.Empty(vm.Options);
+                Assert.Null(vm.SelectedOption);
+                Assert.Empty(vm.Zones);
                 Assert.True(shell.ShowAuthentication);
             }
             finally
@@ -341,79 +304,6 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
             }
         });
 
-    [Theory]
-    [InlineData("draft", 1180, 780)]
-    [InlineData("draft", 820, 620)]
-    [InlineData("conflict", 1180, 780)]
-    [InlineData("conflict", 820, 620)]
-    [InlineData("uncertain", 820, 620)]
-    [InlineData("saved", 820, 620)]
-    public Task TemplateEditorRendersWithoutBindingErrorsAcrossDraftAndSubmissionStates(
-        string scenario, int width, int height) => wpf.RunAsync(async () =>
-    {
-        using var listener = new BindingListener();
-        var source = PresentationTraceSources.DataBindingSource;
-        var previous = source.Switch.Level;
-        source.Switch.Level = SourceLevels.Error;
-        source.Listeners.Add(listener);
-        var fake = new FakePersonalizationTemplatesClient();
-        if (scenario is "conflict" or "uncertain")
-        {
-            fake.CreateHandler = (_, _) => throw new ApiException("FAILURE", scenario == "conflict" ? 409 : 503);
-        }
-        var auth = new AuthenticationService(new FakeAuthClient());
-        await auth.LoginAsync("admin@example.com", "Password123!");
-        using var vm = Workspace(fake);
-        using var shell = new ShellViewModel(auth, templatesWorkspace: vm);
-        var window = new MainWindow(shell);
-        try
-        {
-            shell.SelectModuleCommand.Execute("Templates");
-            await Ready(vm);
-            await Read(vm);
-            await vm.OpenEditorCommand.ExecuteAsync();
-            if (scenario != "draft")
-            {
-                await vm.Editor!.SaveCommand.ExecuteAsync();
-            }
-            var content = (FrameworkElement)window.Content;
-            content.Measure(new Size(width, height));
-            content.Arrange(new Rect(0, 0, width, height));
-            content.UpdateLayout();
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            var editorView = Find<TemplateEditorView>(content);
-            Assert.NotNull(editorView);
-            Assert.Same(vm.Editor, editorView.DataContext);
-            var zones = (ListBox)editorView.FindName("ZoneSelector");
-            Assert.True(zones.Focusable);
-            Assert.True(KeyboardNavigation.GetIsTabStop(zones));
-            var scroll = Find<ScrollViewer>(content)!;
-            scroll.ScrollToEnd();
-            content.UpdateLayout();
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Assert.Empty(listener.Errors);
-            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-            bitmap.Render(content);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            Directory.CreateDirectory("artifacts/screenshots");
-            using (var output = File.Create($"artifacts/screenshots/TemplateEditor-{scenario}-{width}.png"))
-            {
-                encoder.Save(output);
-            }
-            var editor = vm.Editor!;
-            await shell.LogoutCommand.ExecuteAsync();
-            Assert.Null(vm.Editor);
-            Assert.Empty(editor.Zones);
-        }
-        finally
-        {
-            window.Close();
-            source.Listeners.Remove(listener);
-            source.Switch.Level = previous;
-        }
-    });
-
     private static TemplatesWorkspaceViewModel Workspace(FakePersonalizationTemplatesClient? fake = null,
         FakeCatalogClient? catalog = null) => new(new PersonalizationTemplatesService(fake ?? new()),
             new CatalogService(catalog ?? new(), new FakeMediaDownloader()));
@@ -423,13 +313,6 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
         await vm.OnActivatedAsync();
         vm.SelectedProduct = vm.Products[0];
         vm.SelectedSize = vm.Sizes[0];
-    }
-
-    private static async Task Read(TemplatesWorkspaceViewModel vm)
-    {
-        await vm.SearchCommand.ExecuteAsync();
-        vm.SelectedTemplate = vm.Templates[0];
-        await vm.ReadDetailCommand.ExecuteAsync();
     }
 
     private static T? Find<T>(DependencyObject parent) where T : DependencyObject
@@ -446,6 +329,20 @@ public sealed class TemplatesWorkspaceViewModelTests(WpfUiFixture wpf)
             }
         }
         return null;
+    }
+
+    private static List<T> FindAll<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var results = new List<T>();
+        if (parent is T match)
+        {
+            results.Add(match);
+        }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            results.AddRange(FindAll<T>(VisualTreeHelper.GetChild(parent, i)));
+        }
+        return results;
     }
 
     private sealed class BindingListener : TraceListener

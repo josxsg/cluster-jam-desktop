@@ -17,14 +17,12 @@ namespace ClusterJAM.Desktop.Tests;
 public sealed class TlsTrustTests
 {
     [Theory]
-    [InlineData("valid", true)]
-    [InlineData("wrong-root", false)]
-    [InlineData("wrong-hostname", false)]
-    [InlineData("expired", false)]
-    [InlineData("ip-address", true)]
-    [InlineData("wrong-ip", false)]
-    [InlineData("system-trust", false)]
-    public async Task ExplicitLocalCaPreservesTlsValidation(string scenario, bool expectedSuccess)
+    [InlineData("untrusted-root")]
+    [InlineData("wrong-hostname")]
+    [InlineData("expired")]
+    [InlineData("ip-address")]
+    [InlineData("wrong-ip")]
+    public async Task SystemTrustRejectsUntrustedServerCertificates(string scenario)
     {
         using var rootKey = RSA.Create(2048);
         var rootRequest = new CertificateRequest("CN=Cluster JAM TLS Test CA", rootKey,
@@ -57,15 +55,6 @@ public sealed class TlsTrustTests
         // Schannel needs an imported key handle for server credentials on Windows.
         // DefaultKeySet removes the temporary key when the certificate is disposed.
         using var leaf = X509CertificateLoader.LoadPkcs12(ephemeralLeaf.Export(X509ContentType.Pfx), null);
-        using var wrongRootKey = RSA.Create(2048);
-        var wrongRootRequest = new CertificateRequest("CN=Unrelated Test CA", wrongRootKey,
-            HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        wrongRootRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
-        using var wrongRoot = wrongRootRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1),
-            DateTimeOffset.UtcNow.AddDays(1));
-        var directory = Directory.CreateTempSubdirectory("clusterjam-tls-");
-        var caPath = Path.Combine(directory.FullName, "test-ca.crt");
-        File.WriteAllText(caPath, (scenario == "wrong-root" ? wrongRoot : root).ExportCertificatePem());
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
@@ -76,93 +65,30 @@ public sealed class TlsTrustTests
             using var http = ApiHttpClientFactory.Create(new ApiSettings
             {
                 BaseUrl = $"https://{(useIpAddress ? "127.0.0.1" : "localhost")}:{port}/",
-                TimeoutSeconds = 5,
-                TrustedRootCertificatePath = scenario == "system-trust" ? null : caPath
+                TimeoutSeconds = 5
             });
-            if (expectedSuccess)
-            {
-                Assert.Equal("OK", await http.GetStringAsync("/", timeout.Token));
-            }
-            else
-            {
-                await Assert.ThrowsAsync<HttpRequestException>(() => http.GetStringAsync("/", timeout.Token));
-            }
+            await Assert.ThrowsAsync<HttpRequestException>(() => http.GetStringAsync("/", timeout.Token));
             await server;
         }
         finally
         {
             timeout.Cancel();
             listener.Stop();
-            File.Delete(caPath);
-            directory.Delete();
         }
     }
 
     [Fact]
-    public void PackagedGatewayWorksWithoutAnExternalCertificateFile()
+    public void PackagedGatewayUsesThePublicDomainWithoutBundledCertificates()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
         var settings = JsonSerializer.Deserialize<ApiSettings>(File.ReadAllText(path), JsonSerializerOptions.Web)!;
 
         Assert.Equal(new ApiSettings().GetBaseUri(), settings.GetBaseUri());
-        Assert.Equal(new Uri("https://10.130.171.203/"), settings.GetBaseUri());
-        Assert.Null(settings.TrustedRootCertificatePath);
+        Assert.Equal(new Uri("https://api.clusterjam.tech/"), settings.GetBaseUri());
         using var http = ApiHttpClientFactory.Create(settings);
         Assert.Equal(settings.GetBaseUri(), http.BaseAddress);
 
-        using var resource = typeof(ApiHttpClientFactory).Assembly.GetManifestResourceStream(
-            "ClusterJAM.Desktop.Data.GatewayRootCertificate");
-        Assert.NotNull(resource);
-        using var reader = new StreamReader(resource!);
-        using var root = X509Certificate2.CreateFromPem(reader.ReadToEnd());
-        Assert.False(root.HasPrivateKey);
-        Assert.Equal("D8F348784346D634EBD123600DCFC9EC933E966B", root.Thumbprint);
-    }
-
-    [Fact]
-    public void DevelopmentTrustCannotBeEnabledForRemoteServers() =>
-        Assert.Throws<InvalidDataException>(() => ApiHttpClientFactory.Create(new ApiSettings
-        {
-            BaseUrl = "https://example.com/",
-            TrustedRootCertificatePath = "some-ca.crt"
-        }));
-
-    [Theory]
-    [InlineData("missing")]
-    [InlineData("invalid-pem")]
-    [InlineData("not-a-ca")]
-    [InlineData("expired-ca")]
-    public void InvalidExplicitAuthorityIsRejectedBeforeRequests(string scenario)
-    {
-        var directory = Directory.CreateTempSubdirectory("clusterjam-invalid-ca-");
-        var path = Path.Combine(directory.FullName, "authority.crt");
-        try
-        {
-            if (scenario == "invalid-pem")
-            {
-                File.WriteAllText(path, "This is not a PEM certificate.");
-            }
-            else if (scenario != "missing")
-            {
-                using var key = ECDsa.Create();
-                var request = new CertificateRequest("CN=Invalid Test Authority", key, HashAlgorithmName.SHA256);
-                request.CertificateExtensions.Add(new X509BasicConstraintsExtension(
-                    scenario != "not-a-ca", false, 0, true));
-                using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-2),
-                    scenario == "expired-ca" ? DateTimeOffset.UtcNow.AddDays(-1) : DateTimeOffset.UtcNow.AddDays(1));
-                File.WriteAllText(path, certificate.ExportCertificatePem());
-            }
-            Assert.Throws<InvalidDataException>(() => ApiHttpClientFactory.Create(new ApiSettings
-            {
-                BaseUrl = "https://localhost/",
-                TrustedRootCertificatePath = path
-            }));
-        }
-        finally
-        {
-            File.Delete(path);
-            directory.Delete();
-        }
+        Assert.Empty(typeof(ApiHttpClientFactory).Assembly.GetManifestResourceNames());
     }
 
     private static async Task ServeAsync(TcpListener listener, X509Certificate2 certificate, CancellationToken token)

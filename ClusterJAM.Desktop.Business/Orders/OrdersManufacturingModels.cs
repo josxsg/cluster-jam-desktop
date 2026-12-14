@@ -29,7 +29,13 @@ public sealed record OrderManufacturingApplication(
     decimal YMm,
     decimal WidthMm,
     decimal HeightMm,
-    Guid OriginalArtifactId);
+    Guid OriginalArtifactId,
+    decimal RotationDegrees = 0m)
+{
+    public decimal CenterXMm => XMm + WidthMm / 2m;
+
+    public decimal CenterYMm => YMm + HeightMm / 2m;
+}
 
 public sealed record OrderManufacturing(
     Guid OrderId,

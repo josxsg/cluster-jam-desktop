@@ -8,59 +8,51 @@ namespace ClusterJAM.Desktop.Data.Personalization;
 
 public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor api) : IPersonalizationTemplatesClient
 {
-    private const string Route = "/api/v1/admin/template-versions";
+    private const string OptionsRoute = "/api/v1/template-options";
+    private const string HistoricalRoute = "/api/v1/admin/template-versions";
+    private const int ExpectedFixedOptionCount = 4;
     private static readonly HttpStatusCode[] OkOnly = [HttpStatusCode.OK];
 
-    public async Task<TemplateVersion> CreateTemplateAsync(CreateTemplateInput input,
+    public async Task<IReadOnlyList<TemplateVersion>> ListTemplateOptionsAsync(
+        Guid productId,
+        int sizeId,
         CancellationToken cancellationToken = default)
     {
-        var payload = new
+        var query = string.Create(CultureInfo.InvariantCulture,
+            $"?productId={productId:D}&sizeId={sizeId}");
+        var response = await api.SendAsync<TemplateHeaderDto[]>(new ApiRequest
         {
-            input.ProductId,
-            input.SizeId,
-            input.ExpectedVersion,
-            Front = WriteDimensions(input.Front),
-            Back = WriteDimensions(input.Back),
-            Zones = input.Zones.Select(zone => new
-            {
-                zone.Code,
-                Side = zone.Side == TemplateSide.Front ? "FRONT" : "BACK",
-                XMm = Mm(zone.XMm),
-                YMm = Mm(zone.YMm),
-                WidthMm = Mm(zone.Dimensions.WidthMm),
-                HeightMm = Mm(zone.Dimensions.HeightMm),
-                Sizes = zone.Sizes.Select(size => new
-                {
-                    Label = size.Label.ToString().ToUpperInvariant(),
-                    WidthMm = Mm(size.Dimensions.WidthMm),
-                    HeightMm = Mm(size.Dimensions.HeightMm),
-                    size.SurchargeCents
-                }).ToArray()
-            }).ToArray()
-        };
-        var response = await api.SendAsync<TemplateHeaderDto>(new ApiRequest
-        {
-            Method = HttpMethod.Post,
-            RelativeUri = Route.TrimStart('/'),
-            RouteTemplate = Route,
-            ExpectedStatuses = [HttpStatusCode.Created],
-            AllowUnauthorizedRetry = false,
-            ContentFactory = ApiRequest.JsonBody(payload)
+            Method = HttpMethod.Get,
+            RelativeUri = OptionsRoute.TrimStart('/') + query,
+            RouteTemplate = OptionsRoute,
+            ExpectedStatuses = OkOnly
         }, cancellationToken).ConfigureAwait(false);
-        try
+
+        var items = response.Value ?? throw Invalid();
+        if (items.Length != ExpectedFixedOptionCount)
         {
-            var result = MapVersion(response.Value);
-            if (result.Header.ProductId != input.ProductId || result.Header.SizeId != input.SizeId
-                || result.Header.Number != (long)input.ExpectedVersion + 1 || result.Header.Active)
+            throw Invalid();
+        }
+
+        var options = items.Select(MapVersion).ToArray();
+        var ids = new HashSet<Guid>();
+        var presetCodes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var option in options)
+        {
+            var header = option.Header;
+            if (header.ProductId != productId
+                || header.SizeId != sizeId
+                || string.IsNullOrWhiteSpace(header.PresetCode)
+                || string.IsNullOrWhiteSpace(header.PresetName)
+                || header.PresetRevision is not >= 1
+                || !ids.Add(header.Id)
+                || !presetCodes.Add(header.PresetCode))
             {
                 throw Invalid();
             }
-            return result;
         }
-        catch (ApiException error) when (error.Code == "INVALID_RESPONSE")
-        {
-            throw new ApiException("INVALID_RESPONSE", 201);
-        }
+
+        return options;
     }
 
     public async Task<CursorPage<TemplateHeader>> ListTemplatesAsync(
@@ -79,8 +71,8 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
         var response = await api.SendAsync<TemplatePageDto>(new ApiRequest
         {
             Method = HttpMethod.Get,
-            RelativeUri = Route.TrimStart('/') + query,
-            RouteTemplate = Route,
+            RelativeUri = HistoricalRoute.TrimStart('/') + query,
+            RouteTemplate = HistoricalRoute,
             ExpectedStatuses = OkOnly
         }, cancellationToken).ConfigureAwait(false);
         var items = response.Value.Items ?? throw Invalid();
@@ -94,40 +86,29 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
         return new CursorPage<TemplateHeader>(headers, response.Value.NextCursor);
     }
 
-    public Task<TemplateVersion> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        ReadAsync(templateId, null, cancellationToken);
-
-    public Task<TemplateVersion> SetTemplateActiveAsync(
-        Guid templateId,
-        bool active,
-        CancellationToken cancellationToken = default) => ReadAsync(templateId, active, cancellationToken);
-
-    private async Task<TemplateVersion> ReadAsync(Guid id, bool? active, CancellationToken cancellationToken)
+    public async Task<TemplateVersion> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
-        var path = $"{Route}/{id:D}";
-        var route = Route + "/{templateId}";
+        var path = $"{HistoricalRoute}/{templateId:D}";
         var request = new ApiRequest
         {
-            Method = active.HasValue ? HttpMethod.Put : HttpMethod.Get,
-            RelativeUri = (active.HasValue ? path + "/activation" : path).TrimStart('/'),
-            RouteTemplate = active.HasValue ? route + "/activation" : route,
-            ExpectedStatuses = OkOnly,
-            AllowUnauthorizedRetry = !active.HasValue,
-            ContentFactory = active.HasValue ? ApiRequest.JsonBody(new { active = active.Value }) : null
+            Method = HttpMethod.Get,
+            RelativeUri = path.TrimStart('/'),
+            RouteTemplate = HistoricalRoute + "/{templateId}",
+            ExpectedStatuses = OkOnly
         };
         var response = await api.SendAsync<TemplateHeaderDto>(request, cancellationToken).ConfigureAwait(false);
-        var header = MapHeader(response.Value);
-        if (header.Id != id || (active.HasValue && header.Active != active.Value))
+        var version = MapVersion(response.Value);
+        if (version.Header.Id != templateId)
         {
             throw Invalid();
         }
-        return MapVersion(response.Value);
+        return version;
     }
 
-    private static TemplateVersion MapVersion(TemplateHeaderDto dto)
+    private static TemplateVersion MapVersion(TemplateHeaderDto? dto)
     {
         var header = MapHeader(dto);
-        var zones = dto.Zones;
+        var zones = dto!.Zones;
         if (zones is null || zones.Count is < 1 or > 20)
         {
             throw Invalid();
@@ -142,9 +123,23 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
         {
             throw Invalid();
         }
-        return new TemplateHeader(Id(dto.Id), Id(dto.ProductId), dto.SizeId.Value, dto.Number.Value,
-            dto.Active.Value, Dimensions(dto.Front.WidthMm, dto.Front.HeightMm),
-            Dimensions(dto.Back.WidthMm, dto.Back.HeightMm));
+        if ((dto.PresetCode is not null && string.IsNullOrWhiteSpace(dto.PresetCode))
+            || (dto.PresetName is not null && string.IsNullOrWhiteSpace(dto.PresetName))
+            || (dto.PresetRevision is not null && dto.PresetRevision < 1))
+        {
+            throw Invalid();
+        }
+        return new TemplateHeader(
+            Id(dto.Id),
+            Id(dto.ProductId),
+            dto.SizeId.Value,
+            dto.Number.Value,
+            dto.Active.Value,
+            Dimensions(dto.Front.WidthMm, dto.Front.HeightMm),
+            Dimensions(dto.Back.WidthMm, dto.Back.HeightMm),
+            dto.PresetCode?.Trim(),
+            dto.PresetName?.Trim(),
+            dto.PresetRevision);
     }
 
     private static TemplateZone MapZone(TemplateZoneDto? dto)
@@ -198,13 +193,4 @@ public sealed class PersonalizationTemplatesHttpClient(AuthenticatedApiExecutor 
     }
 
     private static ApiException Invalid() => new("INVALID_RESPONSE", 200);
-
-    private static string Mm(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
-
-    private static object WriteDimensions(TemplateDimensions value) =>
-        new
-        {
-            WidthMm = Mm(value.WidthMm),
-            HeightMm = Mm(value.HeightMm)
-        };
 }

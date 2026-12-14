@@ -11,89 +11,142 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
-            <TextBlock Text="Plantillas y zonas" FontSize="19" FontWeight="SemiBold" />
-            <TextBlock Text="Consulta las versiones por prenda y talla, sus zonas y medidas permitidas."
+            <TextBlock Text="Plantillas y zonas (solo lectura)" FontSize="19" FontWeight="SemiBold" />
+            <TextBlock Text="Cada prenda hereda automáticamente cuatro opciones fijas por talla. Consulta sus zonas, distribución esquemática y recargos devueltos por el servidor."
+                       Foreground="{StaticResource TextSecondaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,12" />
+
             <WrapPanel IsEnabled="{Binding CanChangeFilters}">
                 <StackPanel Margin="0,0,12,8">
                     <Label Content="_Prenda" Target="{Binding ElementName=ProductSelector}" />
-                    <ComboBox x:Name="ProductSelector" Width="240" ItemsSource="{Binding Products}"
+                    <ComboBox x:Name="ProductSelector" Width="260" ItemsSource="{Binding Products}"
                               DisplayMemberPath="Name" SelectedItem="{Binding SelectedProduct}"
                               AutomationProperties.Name="Prenda de la plantilla" />
                 </StackPanel>
                 <StackPanel Margin="0,0,12,8">
                     <Label Content="_Talla" Target="{Binding ElementName=SizeSelector}" />
-                    <ComboBox x:Name="SizeSelector" Width="100" ItemsSource="{Binding Sizes}"
+                    <ComboBox x:Name="SizeSelector" Width="110" ItemsSource="{Binding Sizes}"
                               DisplayMemberPath="Code" SelectedItem="{Binding SelectedSize}"
                               AutomationProperties.Name="Talla de la plantilla" />
                 </StackPanel>
             </WrapPanel>
+
             <WrapPanel Margin="0,0,0,12">
-                <Button Content="Consultar" Command="{Binding SearchCommand}" />
-                <Button Content="Más prendas" Command="{Binding MoreProductsCommand}" />
-                <Button Content="Recargar prendas y tallas" Command="{Binding ReloadCatalogCommand}" />
-                <Button Content="{Binding OpenEditorLabel}" Command="{Binding OpenEditorCommand}" />
+                <Button Content="Consultar opciones" Command="{Binding SearchCommand}"
+                        Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
+                <Button Content="Más prendas" Command="{Binding MoreProductsCommand}" Margin="0,0,8,8" />
+                <Button Content="Recargar prendas y tallas" Command="{Binding ReloadCatalogCommand}" Margin="0,0,0,8" />
             </WrapPanel>
-            <StackPanel Visibility="{Binding IsBrowsing, Converter={StaticResource VisibleWhenFalse}}">
-                <Button Content="{Binding CloseEditorLabel}" Command="{Binding CloseEditorCommand}"
-                        HorizontalAlignment="Left" Margin="0,0,0,12" />
-                <views:TemplateEditorView DataContext="{Binding Editor}" />
-                <Button Content="{Binding CloseEditorLabel}" Command="{Binding CloseEditorCommand}"
-                        HorizontalAlignment="Left" Margin="0,12,0,12" />
-            </StackPanel>
+
             <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10"
                          Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}"
-                         AutomationProperties.Name="Cargando plantillas" />
-            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
-                       Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
-                       TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
-                       Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}"
-                       TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding EmptyMessage}" TextWrapping="Wrap" Margin="0,0,0,8"
+                         AutomationProperties.Name="Cargando opciones de plantilla" />
+
+            <Border Background="{StaticResource ErrorSurfaceBrush}"
+                    BorderBrush="{StaticResource ErrorBorderBrush}" BorderThickness="1" CornerRadius="8"
+                    Padding="12,10" Margin="0,0,0,10"
+                    Visibility="{Binding ErrorMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource ErrorTextBrush}"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <Border Background="{StaticResource BrandAccentSoftBrush}"
+                    BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="8"
+                    Padding="12,10" Margin="0,0,0,10"
+                    Visibility="{Binding SuccessMessage, Converter={StaticResource VisibleWhenNotEmpty}}">
+                <TextBlock Text="{Binding SuccessMessage}" Foreground="{StaticResource SuccessTextBrush}"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <TextBlock Text="{Binding EmptyMessage}" Foreground="{StaticResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" Margin="0,0,0,10"
                        Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenNotEmpty}}" />
-            <ListBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}"
-                     Visibility="{Binding IsBrowsing, Converter={StaticResource VisibleWhenTrue}}"
-                     MaxHeight="180" MinHeight="65" IsEnabled="{Binding CanChangeFilters}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     AutomationProperties.Name="Versiones de plantilla">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Versión " />
-                            <TextBlock Text="{Binding Number}" Margin="0,0,14,0" />
-                            <CheckBox Content="Activa" IsChecked="{Binding Active, Mode=OneWay}"
-                                      IsHitTestVisible="False" Focusable="False" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-            <WrapPanel Margin="0,10,0,14"
-                       Visibility="{Binding IsBrowsing, Converter={StaticResource VisibleWhenTrue}}">
-                <Button Content="Anterior" Command="{Binding PreviousPageCommand}" />
-                <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Margin="8,0,16,0" />
-                <Button Content="Siguiente" Command="{Binding NextPageCommand}" />
-                <Button Content="Ver zonas / recargar detalle" Command="{Binding ReadDetailCommand}" />
-            </WrapPanel>
-            <Border Style="{StaticResource CardBorder}"
-                    Visibility="{Binding IsBrowsing, Converter={StaticResource VisibleWhenTrue}}">
-                <StackPanel>
-                    <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" Margin="0,0,0,12" />
-                    <Button Content="{Binding ActivationLabel}" Command="{Binding ToggleActiveCommand}"
-                            HorizontalAlignment="Left" Margin="0,0,0,12" />
-                    <ItemsControl ItemsSource="{Binding Zones}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,0,0,16">
-                                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
-                                        <Run Text="{Binding Code}" /><Run Text=" · " /><Run Text="{Binding SideLabel}" />
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Geometry}" TextWrapping="Wrap" Margin="0,4,0,4" />
-                                    <TextBlock Text="{Binding AllowedSizes}" TextWrapping="Wrap" />
+
+            <StackPanel Visibility="{Binding HasOptions, Converter={StaticResource VisibleWhenTrue}}">
+                <TextBlock Text="Opciones disponibles" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,8" />
+                <ListBox x:Name="TemplateOptionsList"
+                         ItemsSource="{Binding Options}"
+                         SelectedItem="{Binding SelectedOption}"
+                         IsEnabled="{Binding CanChangeFilters}"
+                         Margin="0,0,0,14"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="Opciones fijas de plantilla">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel IsItemsHost="True" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1"
+                                    CornerRadius="8" Padding="10,8" Margin="0,0,6,6" MinWidth="185"
+                                    Background="{StaticResource CardBackgroundBrush}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="14"
+                                                   Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding PresetCode}" Foreground="{StaticResource TextMutedBrush}"
+                                                   FontSize="11" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ZoneCountSummary}" FontSize="11"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding CompactSurchargeSummary}" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <Border Style="{StaticResource CardBorder}"
+                    Visibility="{Binding HasSelectedOption, Converter={StaticResource VisibleWhenTrue}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding PricingNote}" Foreground="{StaticResource TextSecondaryBrush}"
+                               FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding SchematicNote}" Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                    <WrapPanel Margin="0,0,0,16">
+                        <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8"
+                                Background="{StaticResource CardBackgroundBrush}" Margin="0,0,12,12" Padding="8">
+                            <views:TemplateFaceDiagram x:Name="FrontDiagram"
+                                                       Width="230" Height="320"
+                                                       FaceTitle="Frente"
+                                                       CanvasDimensions="{Binding FrontDimensions}"
+                                                       Zones="{Binding FrontZones}"
+                                                       AutomationProperties.Name="Esquema de zonas del frente" />
+                        </Border>
+                        <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8"
+                                Background="{StaticResource CardBackgroundBrush}" Margin="0,0,0,12" Padding="8">
+                            <views:TemplateFaceDiagram x:Name="BackDiagram"
+                                                       Width="230" Height="320"
+                                                       FaceTitle="Espalda"
+                                                       CanvasDimensions="{Binding BackDimensions}"
+                                                       Zones="{Binding BackZones}"
+                                                       AutomationProperties.Name="Esquema de zonas de la espalda" />
+                        </Border>
+                    </WrapPanel>
+
+                    <TextBlock Text="Zonas y recargos devueltos por el servidor" FontSize="15" FontWeight="SemiBold"
+                               Margin="0,0,0,10" />
+
+                    <DataGrid x:Name="ZonesGrid"
+                              Style="{StaticResource AdminDataGrid}"
+                              ItemsSource="{Binding Zones}"
+                              RowHeight="46"
+                              AutomationProperties.Name="Zonas de la opción de plantilla">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Cara" Binding="{Binding SideLabel}" Width="80" />
+                            <DataGridTextColumn Header="Zona" Binding="{Binding Code}" Width="145" />
+                            <DataGridTextColumn Header="Posición" Binding="{Binding PositionText}" Width="155" />
+                            <DataGridTextColumn Header="Capacidad máxima" Binding="{Binding DimensionsText}" Width="175" />
+                            <DataGridTextColumn Header="Recargo por zona" Binding="{Binding SurchargeText}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
                 </StackPanel>
             </Border>
         </StackPanel>

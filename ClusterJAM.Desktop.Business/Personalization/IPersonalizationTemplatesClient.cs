@@ -2,7 +2,10 @@ namespace ClusterJAM.Desktop.Business.Personalization;
 
 public interface IPersonalizationTemplatesClient
 {
-    Task<TemplateVersion> CreateTemplateAsync(CreateTemplateInput input, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TemplateVersion>> ListTemplateOptionsAsync(
+        Guid productId,
+        int sizeId,
+        CancellationToken cancellationToken = default);
 
     Task<CursorPage<TemplateHeader>> ListTemplatesAsync(
         Guid productId,
@@ -12,9 +15,4 @@ public interface IPersonalizationTemplatesClient
         CancellationToken cancellationToken = default);
 
     Task<TemplateVersion> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
-
-    Task<TemplateVersion> SetTemplateActiveAsync(
-        Guid templateId,
-        bool active,
-        CancellationToken cancellationToken = default);
 }

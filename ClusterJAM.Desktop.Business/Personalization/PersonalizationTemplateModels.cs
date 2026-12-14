@@ -22,7 +22,10 @@ public sealed record TemplateHeader(
     int Number,
     bool Active,
     TemplateDimensions Front,
-    TemplateDimensions Back);
+    TemplateDimensions Back,
+    string? PresetCode = null,
+    string? PresetName = null,
+    int? PresetRevision = null);
 
 public sealed record TemplateAllowedSize(
     Guid Id,

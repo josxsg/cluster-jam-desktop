@@ -3,13 +3,13 @@ using ClusterJAM.Desktop.Data.Auth;
 using ClusterJAM.Desktop.Data.Configuration;
 using ClusterJAM.Desktop.Data.Http;
 
-if (args.Length != 2)
+if (args.Length > 1)
 {
-    Console.Error.WriteLine("Usage: SmokeChecks <https-local-base-url> <development-ca-pem-path>");
+    Console.Error.WriteLine("Usage: SmokeChecks [https-base-url]");
     return 2;
 }
 
-var settings = new ApiSettings { BaseUrl = args[0], TrustedRootCertificatePath = args[1] };
+var settings = new ApiSettings { BaseUrl = args.Length == 1 ? args[0] : ApiSettings.DefaultBaseUrl };
 using var http = ApiHttpClientFactory.Create(settings);
 using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 var token = cancellation.Token;

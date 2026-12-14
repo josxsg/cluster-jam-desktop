@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Globalization;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.Business.Catalog;
@@ -8,27 +7,79 @@ using ClusterJAM.Desktop.Business.Personalization;
 
 namespace ClusterJAM.Desktop.App.ViewModels.Personalization;
 
-public sealed record TemplateZoneDisplay(string Code, string SideLabel, string Geometry, string AllowedSizes);
+public sealed record TemplateOptionItemViewModel(TemplateVersion Option)
+{
+    private static readonly CultureInfo MxCulture = CultureInfo.GetCultureInfo("es-MX");
+
+    public Guid TemplateId => Option.Header.Id;
+
+    public string PresetCode => Option.Header.PresetCode ?? "";
+
+    public string DisplayName => Option.Header.PresetName
+        ?? Option.Header.PresetCode
+        ?? $"Plantilla {Option.Header.Id.ToString("N")[..8]}";
+
+    public string ZoneCountSummary
+    {
+        get
+        {
+            var frontCount = Option.Zones.Count(zone => zone.Side == TemplateSide.Front);
+            var backCount = Option.Zones.Count(zone => zone.Side == TemplateSide.Back);
+            return $"Frente: {frontCount} zona(s) · Espalda: {backCount} zona(s)";
+        }
+    }
+
+    public string CompactSurchargeSummary
+    {
+        get
+        {
+            var minCents = Option.Zones
+                .SelectMany(zone => zone.Sizes)
+                .Select(size => size.SurchargeCents)
+                .DefaultIfEmpty(0)
+                .Min();
+            var maxCents = Option.Zones
+                .SelectMany(zone => zone.Sizes)
+                .Select(size => size.SurchargeCents)
+                .DefaultIfEmpty(0)
+                .Max();
+            return minCents == maxCents
+                ? $"Recargo por zona: {(minCents / 100m).ToString("C2", MxCulture)} MXN"
+                : $"Recargos por zona: {(minCents / 100m).ToString("C2", MxCulture)} – "
+                    + $"{(maxCents / 100m).ToString("C2", MxCulture)} MXN";
+        }
+    }
+}
+
+public sealed record TemplateZoneDisplay(
+    Guid ZoneId,
+    string Code,
+    string SideLabel,
+    string PositionText,
+    string DimensionsText,
+    string SurchargeText,
+    string Geometry,
+    string AllowedSizes);
 
 public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorkspace, IDisposable
 {
+    private static readonly CultureInfo MxCulture = CultureInfo.GetCultureInfo("es-MX");
+
     private readonly PersonalizationTemplatesService _templates;
     private readonly CatalogService _catalog;
-    private readonly List<string?> _cursors = [null];
     private CancellationTokenSource _session = new();
     private CancellationTokenSource? _request;
     private CatalogProduct? _selectedProduct;
     private CatalogSizeRef? _selectedSize;
-    private TemplateHeader? _selectedTemplate;
-    private TemplateVersion? _detail;
-    private TemplateEditorViewModel? _editor;
+    private TemplateOptionItemViewModel? _selectedOption;
+    private TemplateDimensions? _frontDimensions;
+    private TemplateDimensions? _backDimensions;
+    private IReadOnlyList<TemplateZone> _frontZones = [];
+    private IReadOnlyList<TemplateZone> _backZones = [];
     private Guid? _productCursor;
-    private string? _nextCursor;
-    private int _pageIndex;
     private bool _isBusy;
     private bool _active;
     private bool _disposed;
-    private bool _requiresReload;
     private string _errorMessage = "";
     private string _successMessage = "";
 
@@ -38,87 +89,33 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         _catalog = catalog;
         ReloadCatalogCommand = Command(LoadCatalogAsync);
         MoreProductsCommand = Command(LoadMoreProductsAsync, () => _productCursor.HasValue);
-        SearchCommand = Command(() => LoadPageAsync(null, 0), () => HasFilters);
-        NextPageCommand = Command(() => LoadPageAsync(_nextCursor, _pageIndex + 1), () => _nextCursor is not null);
-        PreviousPageCommand = Command(() => LoadPageAsync(_cursors[_pageIndex - 1], _pageIndex - 1),
-            () => _pageIndex > 0);
-        ReadDetailCommand = Command(ReadDetailAsync, () => SelectedTemplate is not null);
-        ToggleActiveCommand = Command(ToggleActiveAsync, () => Detail is not null && !_requiresReload);
-        OpenEditorCommand = Command(OpenEditorAsync, () => HasFilters);
-        CloseEditorCommand = new AsyncRelayCommand(CloseEditorAsync,
-            () => _active && !_disposed && Editor is { IsBusy: false }, ShowError);
+        SearchCommand = Command(LoadOptionsAsync, () => HasFilters);
     }
 
     public string SectionTitle => "Plantillas y zonas";
+
     public ObservableCollection<CatalogProduct> Products { get; } = [];
+
     public ObservableCollection<CatalogSizeRef> Sizes { get; } = [];
-    public ObservableCollection<TemplateHeader> Templates { get; } = [];
+
+    public ObservableCollection<TemplateOptionItemViewModel> Options { get; } = [];
+
     public ObservableCollection<TemplateZoneDisplay> Zones { get; } = [];
+
     public AsyncRelayCommand ReloadCatalogCommand
     {
         get;
     }
+
     public AsyncRelayCommand MoreProductsCommand
     {
         get;
     }
+
     public AsyncRelayCommand SearchCommand
     {
         get;
     }
-    public AsyncRelayCommand NextPageCommand
-    {
-        get;
-    }
-    public AsyncRelayCommand PreviousPageCommand
-    {
-        get;
-    }
-    public AsyncRelayCommand ReadDetailCommand
-    {
-        get;
-    }
-    public AsyncRelayCommand ToggleActiveCommand
-    {
-        get;
-    }
-    public AsyncRelayCommand OpenEditorCommand
-    {
-        get;
-    }
-    public AsyncRelayCommand CloseEditorCommand
-    {
-        get;
-    }
-
-    public TemplateEditorViewModel? Editor
-    {
-        get => _editor;
-        private set
-        {
-            if (_editor is { } previous)
-            {
-                previous.PropertyChanged -= OnEditorChanged;
-                previous.Dispose();
-            }
-            _editor = value;
-            if (value is not null)
-            {
-                value.PropertyChanged += OnEditorChanged;
-            }
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsBrowsing));
-            OnPropertyChanged(nameof(CanChangeFilters));
-            OnPropertyChanged(nameof(EmptyMessage));
-            OnPropertyChanged(nameof(CloseEditorLabel));
-            NotifyCommands();
-        }
-    }
-
-    public bool IsBrowsing => Editor is null;
-    public string OpenEditorLabel => Detail is null ? "Nueva versión en blanco" : "Nueva versión copiando el detalle";
-    public string CloseEditorLabel => Editor?.SavedVersion is not null
-        ? "Volver al historial" : "Descartar borrador y volver al historial";
 
     public CatalogProduct? SelectedProduct
     {
@@ -127,7 +124,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         {
             if (SetProperty(ref _selectedProduct, value))
             {
-                ClearSeries();
+                ClearOptions();
             }
         }
     }
@@ -139,61 +136,83 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         {
             if (SetProperty(ref _selectedSize, value))
             {
-                ClearSeries();
+                ClearOptions();
             }
         }
     }
 
-    public TemplateHeader? SelectedTemplate
+    public TemplateOptionItemViewModel? SelectedOption
     {
-        get => _selectedTemplate;
+        get => _selectedOption;
         set
         {
-            if (SetProperty(ref _selectedTemplate, value))
+            if (SetProperty(ref _selectedOption, value))
             {
-                CancelRequest();
-                ClearDetail();
-                Editor = null;
-                ErrorMessage = "";
-                SuccessMessage = "";
-                NotifyCommands();
+                ApplySelectedOption(value?.Option);
             }
         }
     }
 
-    public TemplateVersion? Detail
+    public TemplateVersion? Detail => SelectedOption?.Option;
+
+    public TemplateDimensions? FrontDimensions
     {
-        get => _detail;
-        private set
-        {
-            SetProperty(ref _detail, value);
-            OnPropertyChanged(nameof(DetailSummary));
-            OnPropertyChanged(nameof(ActivationLabel));
-            OnPropertyChanged(nameof(OpenEditorLabel));
-        }
+        get => _frontDimensions;
+        private set => SetProperty(ref _frontDimensions, value);
     }
 
-    public string DetailSummary => Detail is { } item
-        ? $"Versión {item.Header.Number} · {(item.Header.Active ? "Activa" : "Inactiva")}\n"
-            + $"Frente: {Dimensions(item.Header.Front)} · Espalda: {Dimensions(item.Header.Back)}"
-        : "Selecciona una versión y pulsa Ver zonas para consultar sus medidas.";
+    public TemplateDimensions? BackDimensions
+    {
+        get => _backDimensions;
+        private set => SetProperty(ref _backDimensions, value);
+    }
 
-    public string ActivationLabel => Detail?.Header.Active == true ? "Desactivar versión" : "Activar versión";
-    public string PageLabel => $"Página {_pageIndex + 1} · {Templates.Count} versiones";
-    public string EmptyMessage => Templates.Count == 0 && IsBrowsing
-        ? "No hay versiones cargadas. Selecciona prenda y talla y pulsa Consultar."
+    public IReadOnlyList<TemplateZone> FrontZones
+    {
+        get => _frontZones;
+        private set => SetProperty(ref _frontZones, value);
+    }
+
+    public IReadOnlyList<TemplateZone> BackZones
+    {
+        get => _backZones;
+        private set => SetProperty(ref _backZones, value);
+    }
+
+    public bool HasOptions => Options.Count > 0;
+
+    public bool HasSelectedOption => SelectedOption is not null;
+
+    public string DetailSummary => SelectedOption is { } selected
+        ? BuildDetailSummary(selected)
+        : "Selecciona prenda y talla y pulsa Consultar para inspeccionar las cuatro opciones fijas.";
+
+    public string PricingNote =>
+        "Se cobra cada zona ocupada con el importe devuelto por el servidor. "
+        + "Reducir el tamaño del estampado no reduce el recargo de la zona.";
+
+    public string SchematicNote =>
+        "Distribución esquemática generada desde las coordenadas y dimensiones del servidor "
+        + "(escala uniforme; no representa un fotomontaje calibrado sobre la fotografía de la prenda).";
+
+    public string EmptyMessage => Options.Count == 0
+        ? "No hay opciones consultadas. Selecciona prenda y talla y pulsa Consultar."
         : "";
+
     public bool HasFilters => SelectedProduct is not null && SelectedSize is not null;
-    public bool CanChangeFilters => !IsBusy && IsBrowsing;
+
+    public bool CanChangeFilters => !IsBusy;
 
     public bool IsBusy
     {
         get => _isBusy;
         private set
         {
-            SetProperty(ref _isBusy, value);
-            OnPropertyChanged(nameof(CanChangeFilters));
-            NotifyCommands();
+            if (SetProperty(ref _isBusy, value))
+            {
+                OnPropertyChanged(nameof(CanChangeFilters));
+                NotifyCommands();
+            }
         }
     }
 
@@ -229,7 +248,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
     {
         _active = false;
         _session.Cancel();
-        ClearSeries();
+        ClearOptions();
         Products.Clear();
         Sizes.Clear();
         _selectedProduct = null;
@@ -237,59 +256,16 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         _productCursor = null;
         OnPropertyChanged(nameof(SelectedProduct));
         OnPropertyChanged(nameof(SelectedSize));
+        OnPropertyChanged(nameof(HasFilters));
         NotifyCommands();
     }
 
     private AsyncRelayCommand Command(Func<Task> execute, Func<bool>? condition = null) =>
-        new(execute, () => _active && !_disposed && !IsBusy && IsBrowsing && (condition?.Invoke() ?? true), ShowError);
-
-    private Task OpenEditorAsync()
-    {
-        var product = SelectedProduct!;
-        var size = SelectedSize!;
-        var source = Detail;
-        return RunAsync(async token =>
-        {
-            var latest = await _templates.FindLatestNumberAsync(product.Id, size.Id, token);
-            token.ThrowIfCancellationRequested();
-            if (latest == int.MaxValue)
-            {
-                throw new ApiException("TEMPLATE_VERSION_LIMIT", 409);
-            }
-            Editor = new TemplateEditorViewModel(_templates, product.Id, size.Id,
-                $"{product.Name} · talla {size.Code}", latest, source);
-        });
-    }
-
-    private async Task CloseEditorAsync()
-    {
-        var editor = Editor!;
-        var saved = editor.SavedVersion;
-        var reconcile = editor.RequiresReconciliation;
-        var sessionToken = _session.Token;
-        Editor = null;
-        if (saved is not null || reconcile)
-        {
-            await LoadPageAsync(null, 0);
-            if (!_disposed && !sessionToken.IsCancellationRequested)
-            {
-                SuccessMessage = saved is not null
-                    ? $"Versión {saved.Header.Number} creada inactiva. "
-                        + "Consulta el historial para revisarla y activarla."
-                    : "Revisa todas las páginas del historial antes de intentar crear otra versión.";
-            }
-        }
-    }
-
-    private void OnEditorChanged(object? sender, PropertyChangedEventArgs args)
-    {
-        OnPropertyChanged(nameof(CloseEditorLabel));
-        CloseEditorCommand.NotifyCanExecuteChanged();
-    }
+        new(execute, () => _active && !_disposed && !IsBusy && (condition?.Invoke() ?? true), ShowError);
 
     private Task LoadCatalogAsync()
     {
-        ClearSeries();
+        ClearOptions();
         Products.Clear();
         Sizes.Clear();
         _selectedProduct = null;
@@ -297,6 +273,7 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         _productCursor = null;
         OnPropertyChanged(nameof(SelectedProduct));
         OnPropertyChanged(nameof(SelectedSize));
+        OnPropertyChanged(nameof(HasFilters));
         return RunAsync(async token =>
         {
             var references = await _catalog.GetReferencesAsync(forceRefresh: true, cancellationToken: token);
@@ -326,94 +303,73 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         _productCursor = page.NextCursor;
     });
 
-    private Task LoadPageAsync(string? cursor, int index)
+    private Task LoadOptionsAsync()
     {
         var product = SelectedProduct!;
         var size = SelectedSize!;
-        ClearDetail();
+        ClearOptionSelection();
+        Options.Clear();
+        NotifyOptionState();
         return RunAsync(async token =>
         {
-            var page = await _templates.ListTemplatesAsync(product.Id, size.Id, cursor: cursor,
-                cancellationToken: token);
+            var options = await _templates.ListTemplateOptionsAsync(product.Id, size.Id, token);
             token.ThrowIfCancellationRequested();
-            _selectedTemplate = null;
-            OnPropertyChanged(nameof(SelectedTemplate));
-            Templates.Clear();
-            foreach (var template in page.Items)
+            if (options.Any(item => item.Header.ProductId != product.Id || item.Header.SizeId != size.Id))
             {
-                Templates.Add(template);
+                throw new ApiException("INVALID_RESPONSE", 200);
             }
-            _pageIndex = index;
-            if (index == 0)
+
+            Options.Clear();
+            foreach (var option in options)
             {
-                _cursors.Clear();
-                _cursors.Add(null);
+                Options.Add(new TemplateOptionItemViewModel(option));
             }
-            else if (_cursors.Count <= index)
+            NotifyOptionState();
+            if (Options.Count > 0)
             {
-                _cursors.Add(cursor);
-            }
-            _nextCursor = page.NextCursor;
-            NotifyPage();
-            if (Templates.Count == 0)
-            {
-                SuccessMessage = "No hay versiones para esta prenda y talla en la página consultada.";
+                SelectedOption = Options[0];
+                SuccessMessage =
+                    $"Se consultaron {Options.Count} opciones fijas (solo lectura) para {product.Name} · talla {size.Code}.";
             }
         });
     }
 
-    private Task ReadDetailAsync()
+    private void ApplySelectedOption(TemplateVersion? option)
     {
-        var selected = SelectedTemplate!;
-        ClearDetail();
-        return RunAsync(async token =>
-        {
-            var detail = await _templates.GetTemplateAsync(selected.Id, token);
-            token.ThrowIfCancellationRequested();
-            ApplyDetail(detail, selected);
-        });
-    }
-
-    private Task ToggleActiveAsync()
-    {
-        var selected = Detail!.Header;
-        _requiresReload = true;
-        return RunAsync(async token =>
-        {
-            var result = await _templates.SetTemplateActiveAsync(selected.Id, !selected.Active, token);
-            token.ThrowIfCancellationRequested();
-            ApplyDetail(result, selected);
-            SuccessMessage = result.Header.Active ? "La versión quedó activa." : "La versión quedó inactiva.";
-        });
-    }
-
-    private void ApplyDetail(TemplateVersion detail, TemplateHeader expected)
-    {
-        if (detail.Header.Id != expected.Id || detail.Header.ProductId != expected.ProductId
-            || detail.Header.SizeId != expected.SizeId)
-        {
-            throw new ApiException("INVALID_RESPONSE", 200);
-        }
-        Detail = detail;
-        _requiresReload = false;
         Zones.Clear();
-        foreach (var zone in detail.Zones)
+        if (option is null)
         {
-            var sizes = string.Join("\n", zone.Sizes.Select(item =>
-                $"{SizeLabel(item.Label)}: {Dimensions(item.Dimensions)} · "
-                + $"{(item.SurchargeCents / 100m).ToString("C2", CultureInfo.GetCultureInfo("es-MX"))} MXN"));
-            Zones.Add(new TemplateZoneDisplay(zone.Code, zone.Side == TemplateSide.Front ? "Frente" : "Espalda",
-                $"X: {Mm(zone.XMm)} mm · Y: {Mm(zone.YMm)} mm · {Dimensions(zone.Dimensions)}", sizes));
+            FrontDimensions = null;
+            BackDimensions = null;
+            FrontZones = [];
+            BackZones = [];
         }
-        var position = Templates.ToList().FindIndex(item => item.Id == expected.Id);
-        if (position >= 0)
+        else
         {
-            _selectedTemplate = null;
-            OnPropertyChanged(nameof(SelectedTemplate));
-            Templates[position] = detail.Header;
+            FrontDimensions = option.Header.Front;
+            BackDimensions = option.Header.Back;
+            FrontZones = option.Zones.Where(zone => zone.Side == TemplateSide.Front).ToArray();
+            BackZones = option.Zones.Where(zone => zone.Side == TemplateSide.Back).ToArray();
+            foreach (var zone in option.Zones)
+            {
+                var position = $"X: {Mm(zone.XMm)} mm · Y: {Mm(zone.YMm)} mm";
+                var dimensions = $"{Cm(zone.Dimensions)} ({Dimensions(zone.Dimensions)})";
+                var surcharge = FormatSurcharge(zone);
+                var allowedSizes = FormatAllowedSizes(zone);
+                Zones.Add(new TemplateZoneDisplay(
+                    zone.Id,
+                    zone.Code,
+                    zone.Side == TemplateSide.Front ? "Frente" : "Espalda",
+                    position,
+                    dimensions,
+                    surcharge,
+                    $"{position} · {dimensions}",
+                    allowedSizes));
+            }
         }
-        _selectedTemplate = detail.Header;
-        OnPropertyChanged(nameof(SelectedTemplate));
+        OnPropertyChanged(nameof(Detail));
+        OnPropertyChanged(nameof(HasSelectedOption));
+        OnPropertyChanged(nameof(DetailSummary));
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action)
@@ -454,29 +410,23 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         }
     }
 
-    private void ClearSeries()
+    private void ClearOptions()
     {
-        Editor = null;
         CancelRequest();
-        Templates.Clear();
-        _selectedTemplate = null;
-        OnPropertyChanged(nameof(SelectedTemplate));
-        _cursors.Clear();
-        _cursors.Add(null);
-        _pageIndex = 0;
-        _nextCursor = null;
-        ClearDetail();
+        Options.Clear();
+        ClearOptionSelection();
         ErrorMessage = "";
         SuccessMessage = "";
-        NotifyPage();
+        OnPropertyChanged(nameof(HasFilters));
+        NotifyOptionState();
         NotifyCommands();
     }
 
-    private void ClearDetail()
+    private void ClearOptionSelection()
     {
-        Detail = null;
-        Zones.Clear();
-        _requiresReload = false;
+        _selectedOption = null;
+        OnPropertyChanged(nameof(SelectedOption));
+        ApplySelectedOption(null);
     }
 
     private void CancelRequest()
@@ -490,25 +440,21 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
     {
         ErrorMessage = error is ApiException api ? api.Status switch
         {
-            400 => "La consulta de plantillas no es válida. Vuelve a consultar desde la primera página.",
+            400 => "La consulta de opciones de plantilla no es válida. Revisa prenda y talla.",
             401 => "Tu sesión terminó. Vuelve a iniciar sesión.",
-            403 => "No tienes permisos de administrador para gestionar plantillas.",
-            404 => "La plantilla o la asociación de prenda y talla ya no está disponible.",
-            409 => "La plantilla cambió o alcanzó un límite. Recarga el detalle antes de continuar.",
-            422 => "La prenda y talla no son compatibles o los datos de la plantilla no son válidos.",
+            403 => "No tienes permisos para consultar las opciones de plantilla.",
+            404 => "La prenda o la talla seleccionada no existe o ya no está disponible.",
+            405 => "Las plantillas son fijas de solo lectura; la edición manual fue retirada.",
+            422 => "La prenda está retirada o no es compatible con la talla seleccionada.",
             429 => "El servicio está ocupado. Espera antes de volver a consultar.",
-            >= 500 => "El servicio de plantillas no está disponible temporalmente. Intenta más tarde.",
-            _ => "No se pudo completar la operación. Revisa la conexión y vuelve a consultar."
-        } : "Ocurrió un error al consultar plantillas. Vuelve a intentarlo.";
-        if (_requiresReload)
-        {
-            ErrorMessage += " No se confirmó el resultado: pulsa Ver zonas antes de volver a cambiar la activación.";
-        }
+            >= 500 => "El servicio de personalización no está disponible temporalmente. Intenta más tarde.",
+            _ => "No se pudo completar la consulta de plantillas. Revisa la conexión y vuelve a intentar."
+        } : "Ocurrió un error al consultar las plantillas. Vuelve a intentarlo.";
     }
 
-    private void NotifyPage()
+    private void NotifyOptionState()
     {
-        OnPropertyChanged(nameof(PageLabel));
+        OnPropertyChanged(nameof(HasOptions));
         OnPropertyChanged(nameof(EmptyMessage));
     }
 
@@ -517,15 +463,46 @@ public sealed class TemplatesWorkspaceViewModel : ObservableObject, IAdminWorksp
         ReloadCatalogCommand.NotifyCanExecuteChanged();
         MoreProductsCommand.NotifyCanExecuteChanged();
         SearchCommand.NotifyCanExecuteChanged();
-        NextPageCommand.NotifyCanExecuteChanged();
-        PreviousPageCommand.NotifyCanExecuteChanged();
-        ReadDetailCommand.NotifyCanExecuteChanged();
-        ToggleActiveCommand.NotifyCanExecuteChanged();
-        OpenEditorCommand.NotifyCanExecuteChanged();
-        CloseEditorCommand.NotifyCanExecuteChanged();
     }
 
-    private static string Mm(decimal value) => value.ToString("0.###", CultureInfo.GetCultureInfo("es-MX"));
+    private static string BuildDetailSummary(TemplateOptionItemViewModel selected)
+    {
+        var header = selected.Option.Header;
+        var revisionText = header.PresetRevision is { } rev ? $" · Revisión {rev}" : "";
+        var codeText = string.IsNullOrWhiteSpace(header.PresetCode) ? "" : $" ({header.PresetCode})";
+        return $"{selected.DisplayName}{codeText}{revisionText} · Solo lectura\n"
+            + $"Template ID: {header.Id:D}\n"
+            + $"Plano lógico · Frente: {Cm(header.Front)} ({Dimensions(header.Front)}) · "
+            + $"Espalda: {Cm(header.Back)} ({Dimensions(header.Back)})";
+    }
+
+    private static string FormatSurcharge(TemplateZone zone)
+    {
+        if (zone.Sizes.Count == 1)
+        {
+            return $"{(zone.Sizes[0].SurchargeCents / 100m).ToString("C2", MxCulture)} {zone.Sizes[0].Currency}";
+        }
+        return string.Join(" · ", zone.Sizes.Select(item =>
+            $"{SizeLabel(item.Label)}: {(item.SurchargeCents / 100m).ToString("C2", MxCulture)} {item.Currency}"));
+    }
+
+    private static string FormatAllowedSizes(TemplateZone zone)
+    {
+        if (zone.Sizes.Count == 1)
+        {
+            var max = zone.Sizes[0];
+            return $"Capacidad máxima: {Cm(max.Dimensions)} ({Dimensions(max.Dimensions)}) · "
+                + $"Recargo por zona ocupada: {(max.SurchargeCents / 100m).ToString("C2", MxCulture)} {max.Currency}";
+        }
+        return string.Join("\n", zone.Sizes.Select(item =>
+            $"{SizeLabel(item.Label)}: {Dimensions(item.Dimensions)} · "
+            + $"{(item.SurchargeCents / 100m).ToString("C2", MxCulture)} {item.Currency}"));
+    }
+
+    private static string Mm(decimal value) => value.ToString("0.###", MxCulture);
+
+    private static string Cm(TemplateDimensions value) =>
+        $"{(value.WidthMm / 10m).ToString("0.###", MxCulture)} × {(value.HeightMm / 10m).ToString("0.###", MxCulture)} cm";
 
     private static string Dimensions(TemplateDimensions value) => $"{Mm(value.WidthMm)} × {Mm(value.HeightMm)} mm";
 
