@@ -1,11 +1,11 @@
 using System.Numerics;
-using ClusterJAM.Desktop.App.ViewModels.Dashboard;
+using ClusterJAM.Desktop.App.ViewModels.Reports;
 using ClusterJAM.Desktop.Business.Reports;
 using Xunit;
 
 namespace ClusterJAM.Desktop.Tests;
 
-public sealed class DashboardChartsTests
+public sealed class ReportChartsTests
 {
     private static readonly ReportInterval Interval = new(new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9));
 
@@ -13,7 +13,7 @@ public sealed class DashboardChartsTests
     public void DailySeriesUsesEveryReceivedDayAndDistinctPaymentsAndRefunds()
     {
         var report = FakeReportsClient.Financial(Interval);
-        var chart = DashboardCharts.Daily(report);
+        var chart = ReportCharts.Daily(report);
         Assert.Equal(20000, chart.MaximumCents);
         Assert.Equal(Interval.From, chart.Points[0].Date);
         Assert.Equal(Interval.To, chart.Points[1].Date);
@@ -33,7 +33,7 @@ public sealed class DashboardChartsTests
             Daily = [new(Interval.From, new(huge, huge / 4, huge * 3 / 4, 1, 1)),
                 new(Interval.To, new(1, 0, 1, 1, 0))]
         };
-        var chart = DashboardCharts.Daily(report);
+        var chart = ReportCharts.Daily(report);
         Assert.Equal(huge, chart.MaximumCents);
         Assert.Equal(1, chart.Points[0].Payments);
         Assert.Equal(0.25, chart.Points[0].Refunds);
@@ -53,7 +53,7 @@ public sealed class DashboardChartsTests
     public void ZeroOrLongIntervalsDoNotOmitDatesOrProduceInvalidCoordinates(int days)
     {
         var interval = new ReportInterval(new DateOnly(2024, 1, 1), new DateOnly(2024, 1, 1).AddDays(days - 1));
-        var chart = DashboardCharts.Daily(FakeReportsClient.Financial(interval, true));
+        var chart = ReportCharts.Daily(FakeReportsClient.Financial(interval, true));
         Assert.Equal(BigInteger.Zero, chart.MaximumCents);
         Assert.Equal(days, chart.Points.Count);
         Assert.Equal(interval.To, chart.Points[^1].Date);
@@ -69,7 +69,7 @@ public sealed class DashboardChartsTests
         {
             ByStatus = [new("CONFIRMADO", maximum), new("CANCELADO", 0)]
         };
-        var rows = DashboardCharts.Statuses(report);
+        var rows = ReportCharts.Statuses(report);
         Assert.Equal("CONFIRMADO", rows[0].Status);
         Assert.Equal(maximum == 0 ? "0" : "9,007,199,254,740,991", rows[0].Count);
         Assert.Equal(maximum == 0 ? 0 : 1, rows[0].Proportion);

@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
-using ClusterJAM.Desktop.App.ViewModels.Dashboard;
+using ClusterJAM.Desktop.App.ViewModels.Reports;
 
-namespace ClusterJAM.Desktop.App.Views.Dashboard;
+namespace ClusterJAM.Desktop.App.Views.Reports;
 
 public sealed class DailyPaymentsChart : FrameworkElement
 {

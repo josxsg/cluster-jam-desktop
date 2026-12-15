@@ -9,6 +9,8 @@ public sealed class ReportsWorkspaceViewModel : ReportWorkspaceViewModel
     private readonly ReportsService _reports;
     private string _limitText = "10";
     private int _limit;
+    private DailyChartData? _dailyChart;
+    private IReadOnlyList<StatusChartRow> _statusChartRows = [];
 
     public ReportsWorkspaceViewModel(ReportsService reports) : base(reports)
     {
@@ -70,6 +72,10 @@ public sealed class ReportsWorkspaceViewModel : ReportWorkspaceViewModel
         ReportPresentation.Money(day.Flow.CompletedRefundsCents),
         ReportPresentation.Money(day.Flow.NetCashFlowCents))).ToArray() ?? [];
     public IReadOnlyList<ReportStatusCount> StatusRows => Orders.Value?.ByStatus ?? [];
+    public DailyChartData? DailyChart => _dailyChart;
+    public string FinancialChartScale => DailyChart is { } data
+        ? $"Escala lineal: $0.00 a {ReportPresentation.Money(data.MaximumCents)}." : "";
+    public IReadOnlyList<StatusChartRow> StatusChartRows => _statusChartRows;
     public IReadOnlyList<GarmentReportRow> GarmentRows => Garments.Value?.Items.Select(item => new GarmentReportRow(
         item.ProductName, item.GarmentType, ReportPresentation.Integer(item.Quantity),
         ReportPresentation.Integer(item.PaidOrderCount))).ToArray() ?? [];
@@ -111,9 +117,12 @@ public sealed class ReportsWorkspaceViewModel : ReportWorkspaceViewModel
         {
             return;
         }
+        _dailyChart = Financial.Value is { } finance ? ReportCharts.Daily(finance) : null;
+        _statusChartRows = Orders.Value is { } orders ? ReportCharts.Statuses(orders) : [];
         foreach (var property in new[] { nameof(FinancialSummary), nameof(FinancialStamp), nameof(OrdersStamp),
             nameof(GarmentsStamp), nameof(OrdersSummary), nameof(FinancialEmpty), nameof(OrdersEmpty),
             nameof(GarmentsEmpty), nameof(DailyRows), nameof(StatusRows), nameof(GarmentRows),
+            nameof(DailyChart), nameof(FinancialChartScale), nameof(StatusChartRows),
             nameof(FinancialMetadata), nameof(OrdersMetadata), nameof(GarmentsMetadata),
             nameof(FinancialTotals), nameof(OrdersTotal) })
         {

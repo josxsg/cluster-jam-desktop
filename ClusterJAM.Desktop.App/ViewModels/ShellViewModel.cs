@@ -11,7 +11,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     private readonly IAdminWorkspace? _ordersWorkspace;
     private readonly IAdminWorkspace? _printsWorkspace;
     private readonly IAdminWorkspace? _reportsWorkspace;
-    private readonly IAdminWorkspace? _dashboardWorkspace;
     private readonly CancellationTokenSource _lifetime = new();
     private AdminModule _selectedModule = AdminModule.Catalog;
     private IAdminWorkspace _activeWorkspace;
@@ -26,15 +25,13 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         IAdminWorkspace? catalogWorkspace = null,
         IAdminWorkspace? ordersWorkspace = null,
         IAdminWorkspace? printsWorkspace = null,
-        IAdminWorkspace? reportsWorkspace = null,
-        IAdminWorkspace? dashboardWorkspace = null)
+        IAdminWorkspace? reportsWorkspace = null)
     {
         _authentication = authentication;
         _catalogWorkspace = catalogWorkspace ?? new CatalogModulePlaceholderViewModel();
         _ordersWorkspace = ordersWorkspace;
         _printsWorkspace = printsWorkspace;
         _reportsWorkspace = reportsWorkspace;
-        _dashboardWorkspace = dashboardWorkspace;
         _activeWorkspace = _catalogWorkspace;
         _wasAuthenticatedAdmin = _authentication.HasActiveSession;
         Authentication = new AuthenticationViewModel(authentication);
@@ -80,7 +77,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(OrdersNavTag));
                 OnPropertyChanged(nameof(PrintsNavTag));
                 OnPropertyChanged(nameof(ReportsNavTag));
-                OnPropertyChanged(nameof(DashboardNavTag));
             }
         }
     }
@@ -97,9 +93,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     public bool HasReportsModule => _reportsWorkspace is not null;
     public string ReportsNavTag => SelectedModule == AdminModule.Reports ? "Active" : "";
-
-    public bool HasDashboardModule => _dashboardWorkspace is not null;
-    public string DashboardNavTag => SelectedModule == AdminModule.Dashboard ? "Active" : "";
 
     public IAdminWorkspace ActiveWorkspace
     {
@@ -183,8 +176,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         }
         if ((module == AdminModule.Orders && _ordersWorkspace is null)
             || (module == AdminModule.Prints && _printsWorkspace is null)
-            || (module == AdminModule.Reports && _reportsWorkspace is null)
-            || (module == AdminModule.Dashboard && _dashboardWorkspace is null))
+            || (module == AdminModule.Reports && _reportsWorkspace is null))
         {
             return;
         }
@@ -194,7 +186,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             AdminModule.Orders when _ordersWorkspace is not null => _ordersWorkspace,
             AdminModule.Prints when _printsWorkspace is not null => _printsWorkspace,
             AdminModule.Reports when _reportsWorkspace is not null => _reportsWorkspace,
-            AdminModule.Dashboard when _dashboardWorkspace is not null => _dashboardWorkspace,
             AdminModule.Catalog => _catalogWorkspace,
             _ => _catalogWorkspace
         };
@@ -266,7 +257,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             _ordersWorkspace?.OnSessionEnded();
             _printsWorkspace?.OnSessionEnded();
             _reportsWorkspace?.OnSessionEnded();
-            _dashboardWorkspace?.OnSessionEnded();
             if (_authentication.LastEndReason == SessionEndReason.SessionExpired)
             {
                 Authentication.ShowNotice(
@@ -340,10 +330,6 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         if (_reportsWorkspace is IDisposable disposableReportsWorkspace)
         {
             disposableReportsWorkspace.Dispose();
-        }
-        if (_dashboardWorkspace is IDisposable disposableDashboardWorkspace)
-        {
-            disposableDashboardWorkspace.Dispose();
         }
     }
 }

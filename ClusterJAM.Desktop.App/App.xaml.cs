@@ -5,7 +5,6 @@ using System.Windows;
 using ClusterJAM.Desktop.App.Infrastructure;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
-using ClusterJAM.Desktop.App.ViewModels.Dashboard;
 using ClusterJAM.Desktop.App.ViewModels.Orders;
 using ClusterJAM.Desktop.App.ViewModels.Personalization;
 using ClusterJAM.Desktop.App.ViewModels.Reports;
@@ -75,15 +74,13 @@ public partial class App : Application
             IReportsClient reportsClient = new ReportsHttpClient(authenticatedApi);
             var reportsService = new ReportsService(reportsClient);
             var reportsWorkspace = new ReportsWorkspaceViewModel(reportsService);
-            var dashboardWorkspace = new DashboardWorkspaceViewModel(reportsService);
 
             MainWindow = new MainWindow(new ShellViewModel(
                 _authentication,
                 catalogWorkspace,
                 ordersWorkspace,
                 printsWorkspace,
-                reportsWorkspace,
-                dashboardWorkspace));
+                reportsWorkspace));
             MainWindow.Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

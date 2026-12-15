@@ -1,14 +1,13 @@
 using System.Numerics;
-using ClusterJAM.Desktop.App.ViewModels.Reports;
 using ClusterJAM.Desktop.Business.Reports;
 
-namespace ClusterJAM.Desktop.App.ViewModels.Dashboard;
+namespace ClusterJAM.Desktop.App.ViewModels.Reports;
 
 public sealed record DailyChartPoint(DateOnly Date, double Payments, double Refunds);
 public sealed record DailyChartData(BigInteger MaximumCents, IReadOnlyList<DailyChartPoint> Points);
 public sealed record StatusChartRow(string Status, string Count, double Proportion);
 
-public static class DashboardCharts
+public static class ReportCharts
 {
     public static DailyChartData Daily(FinancialReport report)
     {

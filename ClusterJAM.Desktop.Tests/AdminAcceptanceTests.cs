@@ -8,7 +8,6 @@ using System.Windows.Threading;
 using ClusterJAM.Desktop.App;
 using ClusterJAM.Desktop.App.ViewModels;
 using ClusterJAM.Desktop.App.ViewModels.Catalog;
-using ClusterJAM.Desktop.App.ViewModels.Dashboard;
 using ClusterJAM.Desktop.App.ViewModels.Orders;
 using ClusterJAM.Desktop.App.ViewModels.Personalization;
 using ClusterJAM.Desktop.App.ViewModels.Reports;
@@ -29,7 +28,7 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
     [Theory]
     [InlineData(1180, 780)]
     [InlineData(820, 620)]
-    public Task AllFiveRealWorkspacesNavigateRenderAndResetTogether(int width, int height) => wpf.RunAsync(async () =>
+    public Task AllFourRealWorkspacesNavigateRenderAndResetTogether(int width, int height) => wpf.RunAsync(async () =>
     {
         using var bindings = new BindingErrors();
         var auth = new AuthenticationService(new FakeAuthClient());
@@ -42,15 +41,13 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
         var reportsService = new ReportsService(new FakeReportsClient(),
             new FixedReportTime(FakeReportsClient.Generated));
         var reports = new ReportsWorkspaceViewModel(reportsService);
-        var dashboard = new DashboardWorkspaceViewModel(reportsService);
-        using var shell = new ShellViewModel(auth, catalog, orders, prints, reports, dashboard);
+        using var shell = new ShellViewModel(auth, catalog, orders, prints, reports);
         var workspaces = new Dictionary<AdminModule, object>
         {
             [AdminModule.Catalog] = catalog,
             [AdminModule.Orders] = orders,
             [AdminModule.Prints] = prints,
-            [AdminModule.Reports] = reports,
-            [AdminModule.Dashboard] = dashboard
+            [AdminModule.Reports] = reports
         };
         var window = new MainWindow(shell);
         try
@@ -72,7 +69,8 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
             Assert.True(shell.ShowAuthentication);
             Assert.Empty(catalog.Products.FilteredProducts);
             Assert.Null(reports.Financial.Value);
-            Assert.Null(dashboard.DailyChart);
+            Assert.Null(reports.DailyChart);
+            Assert.Empty(reports.StatusChartRows);
             Assert.Empty(bindings.Errors);
         }
         finally { window.Close(); }
