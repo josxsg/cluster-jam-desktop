@@ -44,6 +44,16 @@ public sealed class ReportsWorkspaceViewModel : ReportWorkspaceViewModel
         : "";
 
     public string FinancialStamp => ReportPresentation.Stamp(Financial.Value?.Metadata);
+    public ReportMetadataDisplay? FinancialMetadata => ReportPresentation.Metadata(Financial.Value?.Metadata);
+    public ReportMetadataDisplay? OrdersMetadata => ReportPresentation.Metadata(Orders.Value?.Metadata);
+    public ReportMetadataDisplay? GarmentsMetadata => ReportPresentation.Metadata(Garments.Value?.Metadata);
+    public FinancialTotalsDisplay? FinancialTotals => Financial.Value is { } report ? new(
+        ReportPresentation.Money(report.Totals.ConfirmedPaymentsCents),
+        ReportPresentation.Money(report.Totals.CompletedRefundsCents),
+        ReportPresentation.Money(report.Totals.NetCashFlowCents),
+        ReportPresentation.Integer(report.Totals.PaymentCount),
+        ReportPresentation.Integer(report.Totals.RefundCount)) : null;
+    public string OrdersTotal => Orders.Value is { } report ? ReportPresentation.Integer(report.TotalOrders) : "";
     public string OrdersStamp => ReportPresentation.Stamp(Orders.Value?.Metadata);
     public string GarmentsStamp => ReportPresentation.Stamp(Garments.Value?.Metadata);
     public string OrdersSummary => Orders.Value is { } report
@@ -103,7 +113,9 @@ public sealed class ReportsWorkspaceViewModel : ReportWorkspaceViewModel
         }
         foreach (var property in new[] { nameof(FinancialSummary), nameof(FinancialStamp), nameof(OrdersStamp),
             nameof(GarmentsStamp), nameof(OrdersSummary), nameof(FinancialEmpty), nameof(OrdersEmpty),
-            nameof(GarmentsEmpty), nameof(DailyRows), nameof(StatusRows), nameof(GarmentRows) })
+            nameof(GarmentsEmpty), nameof(DailyRows), nameof(StatusRows), nameof(GarmentRows),
+            nameof(FinancialMetadata), nameof(OrdersMetadata), nameof(GarmentsMetadata),
+            nameof(FinancialTotals), nameof(OrdersTotal) })
         {
             OnPropertyChanged(property);
         }
