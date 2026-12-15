@@ -327,7 +327,6 @@ public sealed class DashboardWorkspaceTests(WpfUiFixture wpf)
         using var vm = Workspace(fake);
         using var shell = new ShellViewModel(auth, ordersWorkspace: new TestWorkspace("Pedidos"),
             printsWorkspace: new TestWorkspace("Estampados"),
-            templatesWorkspace: new TestWorkspace("Plantillas y zonas"),
             reportsWorkspace: new TestWorkspace("Reportes"), dashboardWorkspace: vm);
         var pending = vm.OnActivatedAsync();
         var window = new MainWindow(shell);

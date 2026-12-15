@@ -51,6 +51,18 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<OrderSummaryRowViewModel> Orders { get; } = [];
 
+    public ObservableCollection<OrderSummaryRowViewModel> ActiveOrders { get; } = [];
+
+    public ObservableCollection<OrderSummaryRowViewModel> CancelledOrders { get; } = [];
+
+    public bool HasActiveOrders => ActiveOrders.Count > 0;
+
+    public bool HasCancelledOrders => CancelledOrders.Count > 0;
+
+    public string ActiveOrdersHeader => $"{OrderSummaryRowViewModel.ActiveGroupLabel} ({ActiveOrders.Count})";
+
+    public string CancelledOrdersHeader => $"{OrderSummaryRowViewModel.CancelledGroupLabel} ({CancelledOrders.Count})";
+
     public IReadOnlyList<OrderStatusFilterOption> StatusFilterOptions
     {
         get;
@@ -127,7 +139,41 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _selectedOrder, value))
             {
+                OnPropertyChanged(nameof(SelectedActiveOrder));
+                OnPropertyChanged(nameof(SelectedCancelledOrder));
                 OpenDetailCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public OrderSummaryRowViewModel? SelectedActiveOrder
+    {
+        get => SelectedOrder is { IsCancelled: false } active ? active : null;
+        set
+        {
+            if (value is not null)
+            {
+                SelectedOrder = value;
+            }
+            else if (SelectedOrder is { IsCancelled: false })
+            {
+                SelectedOrder = null;
+            }
+        }
+    }
+
+    public OrderSummaryRowViewModel? SelectedCancelledOrder
+    {
+        get => SelectedOrder is { IsCancelled: true } cancelled ? cancelled : null;
+        set
+        {
+            if (value is not null)
+            {
+                SelectedOrder = value;
+            }
+            else if (SelectedOrder is { IsCancelled: true })
+            {
+                SelectedOrder = null;
             }
         }
     }
@@ -296,6 +342,9 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
 
         _hasLoadedOnce = false;
         Orders.Clear();
+        ActiveOrders.Clear();
+        CancelledOrders.Clear();
+        NotifySectionsChanged();
         SelectedOrder = null;
         _selectedStatusFilter = StatusFilterOptions[0];
         OnPropertyChanged(nameof(SelectedStatusFilter));
@@ -324,7 +373,8 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
             updated.Currency,
             updated.CreatedAt,
             updated.Version,
-            updated.ProductionPending);
+            updated.ProductionPending,
+            updated.CancellationReason);
 
         var matchesFilter = SelectedStatusFilter.ApiStatus is null
             || string.Equals(SelectedStatusFilter.ApiStatus, updated.Status, StringComparison.Ordinal);
@@ -341,6 +391,7 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
                 var updatedRow = new OrderSummaryRowViewModel(summary);
                 var wasSelected = SelectedOrder?.OrderId == updated.OrderId;
                 Orders[index] = updatedRow;
+                RebuildSections();
                 if (wasSelected)
                 {
                     SelectedOrder = updatedRow;
@@ -353,6 +404,7 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
                     SelectedOrder = null;
                 }
                 Orders.RemoveAt(index);
+                RebuildSections();
                 if (TotalOrders > 0)
                 {
                     TotalOrders--;
@@ -394,10 +446,13 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
     {
         var previousSelectedId = SelectedOrder?.OrderId;
         Orders.Clear();
-        foreach (var item in page.Items)
+        foreach (var row in page.Items
+            .Select(item => new OrderSummaryRowViewModel(item))
+            .OrderBy(item => item.GroupOrder))
         {
-            Orders.Add(new OrderSummaryRowViewModel(item));
+            Orders.Add(row);
         }
+        RebuildSections();
 
         CurrentPage = page.Page;
         TotalPages = page.TotalPages;
@@ -411,6 +466,32 @@ public sealed class OrdersListViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EmptyStateMessage));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(PageSummary));
+    }
+
+    private void RebuildSections()
+    {
+        ActiveOrders.Clear();
+        CancelledOrders.Clear();
+        foreach (var row in Orders)
+        {
+            if (row.IsCancelled)
+            {
+                CancelledOrders.Add(row);
+            }
+            else
+            {
+                ActiveOrders.Add(row);
+            }
+        }
+        NotifySectionsChanged();
+    }
+
+    private void NotifySectionsChanged()
+    {
+        OnPropertyChanged(nameof(HasActiveOrders));
+        OnPropertyChanged(nameof(HasCancelledOrders));
+        OnPropertyChanged(nameof(ActiveOrdersHeader));
+        OnPropertyChanged(nameof(CancelledOrdersHeader));
     }
 
     private void RequestOpenDetail()

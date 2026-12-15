@@ -169,8 +169,10 @@ public sealed class ShellAndValidationTests
         await shell.Authentication.SubmitCommand.ExecuteAsync();
 
         shell.SelectModuleCommand.Execute("Orders");
+        shell.SelectModuleCommand.Execute("Templates");
         shell.SelectModuleCommand.Execute("UnknownModule");
 
+        Assert.DoesNotContain("Templates", Enum.GetNames<AdminModule>());
         Assert.Equal(AdminModule.Catalog, shell.SelectedModule);
         Assert.Same(catalogWorkspace, shell.ActiveWorkspace);
     }

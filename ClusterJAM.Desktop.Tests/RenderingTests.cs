@@ -91,6 +91,12 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 auth.Password = "Password123!";
                 await auth.SubmitCommand.ExecuteAsync();
             }
+            else if (screen == "ResetPassword")
+            {
+                auth.NavigateCommand.Execute("RequestRecovery");
+                auth.Email = "admin@example.com";
+                await auth.SubmitCommand.ExecuteAsync();
+            }
             else
             {
                 auth.NavigateCommand.Execute(screen);
@@ -273,11 +279,14 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                         FakeOrdersClient.CreateSampleSummary(FakeOrdersClient.OrderId, "JAM-000124",
                             OrderStatus.Confirmed, 58000, productionPending: true),
                         FakeOrdersClient.CreateSampleSummary(FakeOrdersClient.SecondOrderId, "JAM-000125",
-                            OrderStatus.Ready, 55000)
+                            OrderStatus.Cancelled, 55000, cancellationReason: OrderCancellationReason.OutOfStock),
+                        FakeOrdersClient.CreateSampleSummary(Guid.Parse("cccccccc-cccc-4ccc-8ccc-cccccccccc11"),
+                            "JAM-000126", OrderStatus.Cancelled, 32000,
+                            cancellationReason: OrderCancellationReason.CustomerCancelled)
                     ],
                     page,
                     size,
-                    2)),
+                    3)),
                 GetOrderAsyncHandler = (orderId, _) => Task.FromResult(new VersionedResource<OrderDetail>(
                     scenario switch
                     {
@@ -324,7 +333,11 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 }
                 else if (scenario == "OrdersManufacturing")
                 {
-                    Assert.NotNull(FindDescendant<OrderLineManufacturingView>(content));
+                    var manufacturingView = FindDescendant<OrderLineManufacturingView>(content);
+                    Assert.NotNull(manufacturingView);
+                    Assert.NotNull(FindDescendant<DataGrid>(manufacturingView, "ApplicationsGrid"));
+                    Assert.Null(FindDescendant<DataGrid>(manufacturingView, "OriginalsGrid"));
+                    Assert.NotNull(FindDescendant<DataGrid>(manufacturingView, "PreviewsGrid"));
                 }
                 else
                 {
@@ -333,6 +346,16 @@ public sealed class RenderingTests(WpfUiFixture wpf)
                 AssertNoTechnicalMetadata(content);
                 Assert.Empty(listener.Errors);
                 SaveScreenshot(content, $"{scenario}-{width}.png", width, height);
+                if (scenario == "OrdersManufacturing")
+                {
+                    var scroll = FindDescendant<ScrollViewer>(content, "ManufacturingScroll");
+                    Assert.NotNull(scroll);
+                    scroll.ScrollToEnd();
+                    content.UpdateLayout();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    content.UpdateLayout();
+                    SaveScreenshot(content, $"{scenario}-{width}-bottom.png", width, height);
+                }
             }
             finally
             {

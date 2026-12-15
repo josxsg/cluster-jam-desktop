@@ -29,7 +29,7 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
     [Theory]
     [InlineData(1180, 780)]
     [InlineData(820, 620)]
-    public Task AllSixRealWorkspacesNavigateRenderAndResetTogether(int width, int height) => wpf.RunAsync(async () =>
+    public Task AllFiveRealWorkspacesNavigateRenderAndResetTogether(int width, int height) => wpf.RunAsync(async () =>
     {
         using var bindings = new BindingErrors();
         var auth = new AuthenticationService(new FakeAuthClient());
@@ -39,19 +39,16 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
         var orders = new OrdersWorkspaceViewModel(new OrdersService(new FakeOrdersClient(), new FakeMediaDownloader()));
         var prints = new PrintsWorkspaceViewModel(
             new PersonalizationPrintsService(new FakePersonalizationPrintsClient()));
-        var templates = new TemplatesWorkspaceViewModel(
-            new PersonalizationTemplatesService(new FakePersonalizationTemplatesClient()), catalogService);
         var reportsService = new ReportsService(new FakeReportsClient(),
             new FixedReportTime(FakeReportsClient.Generated));
         var reports = new ReportsWorkspaceViewModel(reportsService);
         var dashboard = new DashboardWorkspaceViewModel(reportsService);
-        using var shell = new ShellViewModel(auth, catalog, orders, prints, templates, reports, dashboard);
+        using var shell = new ShellViewModel(auth, catalog, orders, prints, reports, dashboard);
         var workspaces = new Dictionary<AdminModule, object>
         {
             [AdminModule.Catalog] = catalog,
             [AdminModule.Orders] = orders,
             [AdminModule.Prints] = prints,
-            [AdminModule.Templates] = templates,
             [AdminModule.Reports] = reports,
             [AdminModule.Dashboard] = dashboard
         };
@@ -76,7 +73,6 @@ public sealed class AdminAcceptanceTests(WpfUiFixture wpf)
             Assert.Empty(catalog.Products.FilteredProducts);
             Assert.Null(reports.Financial.Value);
             Assert.Null(dashboard.DailyChart);
-            Assert.Empty(templates.Options);
             Assert.Empty(bindings.Errors);
         }
         finally { window.Close(); }

@@ -599,6 +599,93 @@ public sealed class OrdersContractTests
         Assert.Equal("INVALID_RESPONSE", error.Code);
     }
 
+    [Fact]
+    public async Task ListAndDetailDeserializeOptionalCancellationReasonAndStayBackwardsCompatible()
+    {
+        var secondId = FakeOrdersClient.SecondOrderId;
+        var listPayload = $$"""
+            {
+                "orders": [
+                    {
+                        "orderId": "{{OrderId:D}}",
+                        "folio": "JAM-000301",
+                        "status": "CANCELADO",
+                        "totalCents": 22000,
+                        "currency": "MXN",
+                        "createdAt": "2026-12-10T10:00:00Z",
+                        "version": 2,
+                        "productionPending": false,
+                        "cancellationReason": "OUT_OF_STOCK"
+                    },
+                    {
+                        "orderId": "{{secondId:D}}",
+                        "folio": "JAM-000302",
+                        "status": "CONFIRMADO",
+                        "totalCents": 25000,
+                        "currency": "MXN",
+                        "createdAt": "2026-12-10T11:00:00Z",
+                        "version": 3,
+                        "productionPending": false
+                    }
+                ],
+                "page": 0,
+                "size": 20,
+                "total": 2
+            }
+            """;
+
+        var detailResponse = JsonResponse(HttpStatusCode.OK, $$"""
+            {
+                "orderId": "{{OrderId:D}}",
+                "folio": "JAM-000301",
+                "status": "CANCELADO",
+                "paymentStatus": null,
+                "sagaStep": "COMPENSADA",
+                "cancellationPending": false,
+                "productionPending": false,
+                "version": 2,
+                "merchandiseCents": 22000,
+                "totalCents": 22000,
+                "currency": "MXN",
+                "createdAt": "2026-12-10T10:00:00Z",
+                "cancellationReason": "OUT_OF_STOCK",
+                "contact": {
+                    "name": "Ana López",
+                    "phone": "2281234567",
+                    "email": "ana@example.com"
+                },
+                "delivery": {
+                    "mode": "RECOLECCION",
+                    "shippingCents": 0,
+                    "address": null
+                },
+                "production": null,
+                "shipment": null,
+                "paymentId": null,
+                "lines": []
+            }
+            """);
+        detailResponse.Headers.ETag = new EntityTagHeaderValue("\"order-v2\"");
+
+        using var http = new HttpClient(new DelegateHandler((request, _) =>
+            Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/orders", StringComparison.Ordinal)
+                ? JsonResponse(HttpStatusCode.OK, listPayload)
+                : detailResponse)))
+        {
+            BaseAddress = new Uri("https://clusterjam.example/")
+        };
+        var client = new OrdersHttpClient(new AuthenticatedApiExecutor(
+            new ApiHttpTransport(http), new StaticTokenProvider("admin-access-token")));
+
+        var page = await client.ListOrdersAsync();
+        Assert.Equal(2, page.Items.Count);
+        Assert.Equal(OrderCancellationReason.OutOfStock, page.Items[0].CancellationReason);
+        Assert.Null(page.Items[1].CancellationReason);
+
+        var detail = await client.GetOrderAsync(OrderId);
+        Assert.Equal(OrderCancellationReason.OutOfStock, detail.Value.CancellationReason);
+    }
+
     private static JsonDocument LoadSpec()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Contracts", "orders.v1.json");

@@ -165,11 +165,10 @@ public sealed class AuthenticationTests
     {
         var fake = new FakeAuthClient();
         using var viewModel = ViewModel(fake);
-        viewModel.Email = "admin@example.com";
-        viewModel.NavigateCommand.Execute("ResetPassword");
+        await EnterResetPasswordAsync(viewModel, "admin@example.com");
         viewModel.Code = "012345";
         await viewModel.ResendCommand.ExecuteAsync();
-        Assert.Equal(1, fake.RecoveryCount);
+        Assert.Equal(2, fake.RecoveryCount);
         Assert.Equal(AuthScreen.ResetPassword, viewModel.Screen);
         Assert.Contains("Si la cuenta", viewModel.Message);
         Assert.Empty(viewModel.Code);
@@ -179,8 +178,7 @@ public sealed class AuthenticationTests
     public async Task PasswordMismatchKeepsResetFormAndClearsSecrets()
     {
         using var viewModel = ViewModel(new FakeAuthClient());
-        viewModel.NavigateCommand.Execute("ResetPassword");
-        viewModel.Email = "admin@example.com";
+        await EnterResetPasswordAsync(viewModel, "admin@example.com");
         viewModel.Code = "012345";
         viewModel.Password = "NewPassword123!";
         viewModel.PasswordConfirmation = "DifferentPassword123!";
@@ -194,6 +192,49 @@ public sealed class AuthenticationTests
     }
 
     [Theory]
+    [InlineData("INVALID_RECOVERY_CODE", 401, "El código de recuperación no es válido, venció o ya se utilizó.")]
+    [InlineData("HTTP_401", 401, "El código de recuperación no es válido, venció o ya se utilizó.")]
+    [InlineData("SERVICE_UNAVAILABLE", 503, "El servicio de autenticación no está disponible. Intenta más tarde.")]
+    [InlineData("SAME_PASSWORD", 409, "Elige una contraseña distinta. Solicita otro código si el anterior fue consumido.")]
+    [InlineData("WEAK_PASSWORD", 422, "La contraseña no cumple la política de seguridad del proveedor.")]
+    public async Task ResetPasswordShowsSingleAccurateErrorMessageWithoutExtraSuffix(
+        string code,
+        int status,
+        string expectedMessage)
+    {
+        var fake = new FakeAuthClient();
+        using var viewModel = ViewModel(fake);
+        await EnterResetPasswordAsync(viewModel, "admin@example.com");
+        fake.Failure = new ApiException(code, status);
+        viewModel.Code = "012345";
+        viewModel.Password = "NewPassword123!";
+        viewModel.PasswordConfirmation = "NewPassword123!";
+
+        await viewModel.SubmitCommand.ExecuteAsync();
+
+        Assert.Equal(AuthScreen.ResetPassword, viewModel.Screen);
+        Assert.True(viewModel.IsError);
+        Assert.Equal(expectedMessage, viewModel.Message);
+        Assert.DoesNotContain("El código pudo haberse consumido", viewModel.Message);
+    }
+
+    [Fact]
+    public async Task ResendFailureOnResetScreenShowsSingleServerErrorMessage()
+    {
+        var fake = new FakeAuthClient();
+        using var viewModel = ViewModel(fake);
+        await EnterResetPasswordAsync(viewModel, "admin@example.com");
+        fake.Failure = new ApiException("SERVICE_UNAVAILABLE", 503);
+
+        await viewModel.ResendCommand.ExecuteAsync();
+
+        Assert.Equal(AuthScreen.ResetPassword, viewModel.Screen);
+        Assert.True(viewModel.IsError);
+        Assert.Equal("El servicio de autenticación no está disponible. Intenta más tarde.", viewModel.Message);
+    }
+
+    [Theory]
+    [InlineData("ResetPassword")]
     [InlineData("Administration")]
     [InlineData("Restricted")]
     [InlineData("Register")]
@@ -218,6 +259,14 @@ public sealed class AuthenticationTests
         Assert.False(viewModel.ShowPassword);
         Assert.False(viewModel.ShowPasswordConfirmation);
         Assert.False(viewModel.ShowCode);
+    }
+
+    private static async Task EnterResetPasswordAsync(AuthenticationViewModel viewModel, string email)
+    {
+        viewModel.NavigateCommand.Execute("RequestRecovery");
+        viewModel.Email = email;
+        await viewModel.SubmitCommand.ExecuteAsync();
+        Assert.Equal(AuthScreen.ResetPassword, viewModel.Screen);
     }
 
     private static AuthenticationViewModel ViewModel(FakeAuthClient client) => new(new AuthenticationService(client));

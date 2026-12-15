@@ -40,6 +40,22 @@ public static class OrderShipmentState
     public const string Delivered = "ENTREGADO";
 }
 
+public static class OrderCancellationReason
+{
+    public const string OutOfStock = "OUT_OF_STOCK";
+    public const string VariantUnavailable = "VARIANT_UNAVAILABLE";
+    public const string PriceChanged = "PRICE_CHANGED";
+    public const string QuoteExpired = "QUOTE_EXPIRED";
+    public const string ReservationExpired = "RESERVATION_EXPIRED";
+    public const string PaymentNotCompleted = "PAYMENT_NOT_COMPLETED";
+    public const string CustomerCancelled = "CUSTOMER_CANCELLED";
+    public const string RefundConfirmed = "REFUND_CONFIRMED";
+    public const string PurchaseCompensation = "PURCHASE_COMPENSATION";
+
+    public static bool IsOutOfStock(string? reason) =>
+        string.Equals(reason?.Trim(), OutOfStock, StringComparison.OrdinalIgnoreCase);
+}
+
 public sealed record IndexedPage<T>(
     IReadOnlyList<T> Items,
     int Page,
@@ -64,7 +80,8 @@ public sealed record OrderSummary(
     string Currency,
     DateTimeOffset CreatedAt,
     int Version,
-    bool ProductionPending);
+    bool ProductionPending,
+    string? CancellationReason = null);
 
 public sealed record OrderContact(
     string Name,
@@ -136,4 +153,5 @@ public sealed record OrderDetail(
     OrderProductionProgress Production,
     OrderShipmentProgress? Shipment,
     Guid? PaymentId,
-    IReadOnlyList<OrderLineItem> Lines);
+    IReadOnlyList<OrderLineItem> Lines,
+    string? CancellationReason = null);

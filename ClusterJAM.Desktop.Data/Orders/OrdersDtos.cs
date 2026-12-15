@@ -64,6 +64,11 @@ internal sealed class OrderSummaryDto
     {
         get; set;
     }
+
+    public string? CancellationReason
+    {
+        get; set;
+    }
 }
 
 internal sealed class OrderDetailDto
@@ -154,6 +159,11 @@ internal sealed class OrderDetailDto
     }
 
     public OrderLineDto[]? Lines
+    {
+        get; set;
+    }
+
+    public string? CancellationReason
     {
         get; set;
     }
