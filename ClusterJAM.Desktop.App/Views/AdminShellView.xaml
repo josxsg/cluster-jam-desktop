@@ -30,9 +30,6 @@
             <DataTemplate DataType="{x:Type personalizationVm:PrintsWorkspaceViewModel}">
                 <personalizationViews:PrintsWorkspaceView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type personalizationVm:TemplatesWorkspaceViewModel}">
-                <personalizationViews:TemplatesWorkspaceView />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type reportsVm:ReportsWorkspaceViewModel}">
                 <reportsViews:ReportsWorkspaceView />
             </DataTemplate>
@@ -97,18 +94,6 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
                             <TextBlock Text="Estampados" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                            Style="{StaticResource SidebarNavButton}"
-                            Tag="{Binding TemplatesNavTag}"
-                            Command="{Binding SelectModuleCommand}"
-                            CommandParameter="Templates"
-                            Visibility="{Binding HasTemplatesModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Plantillas y zonas">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE81E;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Plantillas y zonas" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button

@@ -181,7 +181,8 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
             RequireText(dto.Currency, statusCode),
             RequireTimestamp(dto.CreatedAt, statusCode),
             RequireNonNegative(dto.Version, statusCode),
-            dto.ProductionPending);
+            dto.ProductionPending,
+            NormalizeOptional(dto.CancellationReason));
 
     private static OrderDetail MapDetail(OrderDetailDto dto, int statusCode)
     {
@@ -209,7 +210,8 @@ public sealed class OrdersHttpClient(AuthenticatedApiExecutor api) : IOrdersClie
             production,
             shipment,
             dto.PaymentId,
-            lines);
+            lines,
+            NormalizeOptional(dto.CancellationReason));
     }
 
     private static OrderContact MapContact(OrderContactDto dto, int statusCode) =>

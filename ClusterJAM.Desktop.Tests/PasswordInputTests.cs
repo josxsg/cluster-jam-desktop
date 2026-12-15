@@ -63,7 +63,9 @@ public sealed class PasswordInputTests(WpfUiFixture wpf)
         {
             using var shell = new ShellViewModel(new AuthenticationService(new FakeAuthClient()));
             var viewModel = shell.Authentication;
-            viewModel.NavigateCommand.Execute("ResetPassword");
+            viewModel.NavigateCommand.Execute("RequestRecovery");
+            viewModel.Email = "admin@example.com";
+            await viewModel.SubmitCommand.ExecuteAsync();
             var window = await PrepareWindowAsync(shell);
             try
             {

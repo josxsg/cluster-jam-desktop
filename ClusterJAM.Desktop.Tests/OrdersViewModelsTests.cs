@@ -437,6 +437,103 @@ public sealed class OrdersViewModelsTests
         Assert.Contains("No se pudo completar", OrdersErrorMessages.For(new ApiException("UNKNOWN_CODE", 418)));
     }
 
+    [Fact]
+    public async Task OrdersListGroupsCancelledOrdersSeparatingOutOfStockAndShowsReasonInListAndDetail()
+    {
+        var outOfStockId = Guid.NewGuid();
+        var customerCancelledId = Guid.NewGuid();
+        var unknownReasonId = Guid.NewGuid();
+        var activeId = FakeOrdersClient.OrderId;
+
+        var fake = new FakeOrdersClient
+        {
+            ListOrdersAsyncHandler = (_, page, size, _) => Task.FromResult(new IndexedPage<OrderSummary>(
+                [
+                    FakeOrdersClient.CreateSampleSummary(customerCancelledId, "JAM-000401", OrderStatus.Cancelled,
+                        20000, cancellationReason: OrderCancellationReason.CustomerCancelled),
+                    FakeOrdersClient.CreateSampleSummary(outOfStockId, "JAM-000402", OrderStatus.Cancelled,
+                        25000, cancellationReason: OrderCancellationReason.OutOfStock),
+                    FakeOrdersClient.CreateSampleSummary(activeId, "JAM-000403", OrderStatus.Confirmed,
+                        58000),
+                    FakeOrdersClient.CreateSampleSummary(unknownReasonId, "JAM-000404", OrderStatus.Cancelled,
+                        18000, cancellationReason: null)
+                ],
+                page,
+                size,
+                4)),
+            GetOrderAsyncHandler = (orderId, _) => Task.FromResult(new VersionedResource<OrderDetail>(
+                FakeOrdersClient.CreateSamplePickupDetail(orderId) with
+                {
+                    Folio = "JAM-000402",
+                    Status = OrderStatus.Cancelled,
+                    CancellationReason = OrderCancellationReason.OutOfStock
+                },
+                "\"order-v2\""))
+        };
+
+        var service = new OrdersService(fake);
+        using var listVm = new OrdersListViewModel(service);
+        await listVm.EnsureLoadedAsync();
+
+        // All 4 orders are visible and split into 2 sections: active/completed vs cancelled (with Razón).
+        Assert.Equal(4, listVm.Orders.Count);
+        Assert.True(listVm.HasActiveOrders);
+        Assert.True(listVm.HasCancelledOrders);
+        Assert.Equal("Pedidos activos y completados (1)", listVm.ActiveOrdersHeader);
+        Assert.Equal("Cancelados (3)", listVm.CancelledOrdersHeader);
+        var activeRow = Assert.Single(listVm.ActiveOrders);
+        Assert.Equal("JAM-000403", activeRow.Folio);
+        Assert.Equal(OrderSummaryRowViewModel.ActiveGroupLabel, activeRow.GroupName);
+        Assert.Equal("—", activeRow.CancellationReasonText);
+        Assert.False(activeRow.IsCancelled);
+
+        Assert.Equal(3, listVm.CancelledOrders.Count);
+        Assert.Equal(["JAM-000401", "JAM-000402", "JAM-000404"],
+            listVm.CancelledOrders.Select(item => item.Folio));
+        Assert.All(listVm.CancelledOrders, row =>
+        {
+            Assert.True(row.IsCancelled);
+            Assert.Equal(OrderSummaryRowViewModel.CancelledGroupLabel, row.GroupName);
+        });
+        Assert.Equal("Cancelado por el cliente", listVm.CancelledOrders[0].CancellationReasonText);
+        Assert.Equal("Falta de stock", listVm.CancelledOrders[1].CancellationReasonText);
+        Assert.True(listVm.CancelledOrders[1].IsCancelledOutOfStock);
+        Assert.Equal("Sin motivo reportado", listVm.CancelledOrders[2].CancellationReasonText);
+
+        // Selecting across the two sections keeps a single unified SelectedOrder.
+        listVm.SelectedCancelledOrder = listVm.CancelledOrders[1];
+        Assert.Same(listVm.CancelledOrders[1], listVm.SelectedOrder);
+        Assert.Null(listVm.SelectedActiveOrder);
+        listVm.SelectedActiveOrder = activeRow;
+        Assert.Same(activeRow, listVm.SelectedOrder);
+        Assert.Null(listVm.SelectedCancelledOrder);
+
+        // Verify all known reason codes map cleanly.
+        Assert.Equal("Variante no disponible",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.VariantUnavailable));
+        Assert.Equal("Cambio de precio",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.PriceChanged));
+        Assert.Equal("Cotización vencida",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.QuoteExpired));
+        Assert.Equal("Reserva de stock vencida",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.ReservationExpired));
+        Assert.Equal("Pago no completado",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.PaymentNotCompleted));
+        Assert.Equal("Reembolso confirmado",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.RefundConfirmed));
+        Assert.Equal("Compensación del sistema",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, OrderCancellationReason.PurchaseCompensation));
+        Assert.Equal("CUSTOM_REASON",
+            OrderSummaryRowViewModel.FormatCancellationReason(OrderStatus.Cancelled, "CUSTOM_REASON"));
+
+        // Verify detail view surfaces cancellation reason and guidance.
+        using var detailVm = new OrderDetailViewModel(service, outOfStockId, "JAM-000402");
+        await detailVm.LoadAsync();
+        Assert.True(detailVm.ShowCancellationReason);
+        Assert.Equal("Falta de stock", detailVm.CancellationReasonText);
+        Assert.Contains("Falta de stock", detailVm.FulfillmentGuidanceText);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         for (var attempt = 0; attempt < 50; attempt++)

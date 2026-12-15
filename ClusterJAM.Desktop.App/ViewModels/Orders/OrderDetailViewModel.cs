@@ -222,6 +222,14 @@ public sealed class OrderDetailViewModel : ValidatableObservableObject, IDisposa
 
     public string PaymentStatusText => FormatPaymentStatus(Order?.PaymentStatus);
 
+    public bool ShowCancellationReason => Order is not null
+        && (string.Equals(Order.Status, OrderStatus.Cancelled, StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(Order.CancellationReason));
+
+    public string CancellationReasonText => Order is not null
+        ? OrderSummaryRowViewModel.FormatCancellationReason(Order.Status, Order.CancellationReason)
+        : "";
+
     public string PaymentReadOnlyNotice
     {
         get;
@@ -284,7 +292,9 @@ public sealed class OrderDetailViewModel : ValidatableObservableObject, IDisposa
                     OrderStatus.Delivered =>
                         "Pedido entregado. No hay acciones operativas pendientes.",
                     OrderStatus.Cancelled =>
-                        "Pedido cancelado. Se conserva como registro histórico de solo lectura.",
+                        !string.IsNullOrWhiteSpace(Order.CancellationReason)
+                            ? $"Pedido cancelado ({CancellationReasonText}). Se conserva como registro histórico de solo lectura."
+                            : "Pedido cancelado. Se conserva como registro histórico de solo lectura.",
                     _ => "Sin acciones operativas disponibles para el estado actual del pedido."
                 }
             };
@@ -720,6 +730,8 @@ public sealed class OrderDetailViewModel : ValidatableObservableObject, IDisposa
         OnPropertyChanged(nameof(HeaderTitle));
         OnPropertyChanged(nameof(CreatedAtText));
         OnPropertyChanged(nameof(PaymentStatusText));
+        OnPropertyChanged(nameof(ShowCancellationReason));
+        OnPropertyChanged(nameof(CancellationReasonText));
         OnPropertyChanged(nameof(AvailableAction));
         OnPropertyChanged(nameof(ShowStatusTransitionButton));
         OnPropertyChanged(nameof(StatusTransitionButtonLabel));

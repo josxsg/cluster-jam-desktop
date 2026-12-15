@@ -105,7 +105,7 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
             _screen = value;
             foreach (var name in new[] { nameof(Screen), nameof(Title), nameof(Description), nameof(SubmitLabel),
                 nameof(ShowEmail), nameof(ShowPassword), nameof(ShowPasswordConfirmation), nameof(ShowCode),
-                nameof(ShowSubmit), nameof(IsLogin), nameof(IsReset), nameof(IsRecovery),
+                nameof(ShowSubmit), nameof(IsLogin), nameof(IsReset),
                 nameof(IsRestricted), nameof(IsAdministration), nameof(ShowBack) })
             {
                 OnPropertyChanged(name);
@@ -142,7 +142,6 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
 
     public bool IsLogin => Screen == AuthScreen.Login;
     public bool IsReset => Screen == AuthScreen.ResetPassword;
-    public bool IsRecovery => Screen == AuthScreen.RequestRecovery;
     public bool IsRestricted => Screen == AuthScreen.Restricted;
     public bool IsAdministration => Screen == AuthScreen.Administration;
     public bool ShowEmail => !IsRestricted && !IsAdministration;
@@ -244,7 +243,7 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
     private void Navigate(object? parameter)
     {
         if (!Enum.TryParse<AuthScreen>(parameter?.ToString(), out var destination)
-            || destination is not (AuthScreen.Login or AuthScreen.RequestRecovery or AuthScreen.ResetPassword))
+            || destination is not (AuthScreen.Login or AuthScreen.RequestRecovery))
         {
             return;
         }
@@ -314,13 +313,11 @@ public sealed class AuthenticationViewModel : ObservableObject, IDisposable
         Message = error switch
         {
             ArgumentException validation => validation.Message,
+            ApiException api when IsReset && api is { Status: 401, Code: "HTTP_401" } =>
+                AuthErrorMessages.For(new ApiException("INVALID_RECOVERY_CODE", 401)),
             ApiException api => AuthErrorMessages.For(api),
             _ => "Ocurrió un error inesperado. Cierra la aplicación y vuelve a intentar."
         };
-        if (IsReset && error is ApiException)
-        {
-            Message += " El código pudo haberse consumido. Solicita otro antes de intentar de nuevo.";
-        }
         if (error is ApiException { Status: 401 } && _authentication.Identity is null
             && (IsAdministration || IsRestricted))
         {

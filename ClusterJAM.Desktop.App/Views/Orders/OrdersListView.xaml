@@ -19,16 +19,17 @@
         </Grid.RowDefinitions>
 
         <!-- Header and action bar -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                <TextBlock Text="Pedidos" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock Text="Consulta pedidos por estado y revisa su detalle histórico. El pago lo confirma el sistema."
-                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,4,0,0" />
-            </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                 <Button Content="Recargar" Command="{Binding ReloadCommand}" Margin="0,0,8,0" Padding="14,9" />
                 <Button Content="Abrir detalle" Command="{Binding OpenDetailCommand}"
                         Style="{StaticResource PrimaryButton}" Margin="0" Padding="14,9" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Pedidos" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="Consulta pedidos por estado y revisa su detalle histórico. El pago lo confirma el sistema."
+                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,4,0,0"
+                           TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
 
@@ -88,53 +89,130 @@
                      Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenFalse}}"
                      AutomationProperties.Name="Cargando pedidos" />
 
-        <!-- Orders DataGrid and empty state -->
+        <!-- Two sections (Active/Completed and Cancelled with Razón) and empty state -->
         <Grid Grid.Row="4">
-            <DataGrid x:Name="OrdersGrid"
-                      Style="{StaticResource AdminDataGrid}"
-                      ItemsSource="{Binding Orders}"
-                      SelectedItem="{Binding SelectedOrder}"
-                      RowHeight="52"
-                      MouseDoubleClick="OnOrderDoubleClick"
-                      Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenFalse}}"
-                      AutomationProperties.Name="Listado de pedidos">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Folio" Width="1.4*">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel VerticalAlignment="Center" Margin="8,4">
-                                    <TextBlock Text="{Binding Folio}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding ProductionNotice}" FontSize="11"
-                                               Foreground="{StaticResource BrandAccentBrush}"
-                                               Visibility="{Binding ProductionNotice, Converter={StaticResource VisibleWhenNotEmpty}}"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenFalse}}">
+                <StackPanel Margin="0,0,4,0">
+                    <!-- Active and completed orders -->
+                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,0,0,12"
+                            Visibility="{Binding HasActiveOrders, Converter={StaticResource VisibleWhenTrue}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ActiveOrdersHeader}" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                            <DataGrid x:Name="OrdersGrid"
+                                      Style="{StaticResource AdminDataGrid}"
+                                      ItemsSource="{Binding ActiveOrders}"
+                                      SelectedItem="{Binding SelectedActiveOrder, Mode=TwoWay}"
+                                      RowHeight="52"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                      MouseDoubleClick="OnOrderDoubleClick"
+                                      AutomationProperties.Name="Pedidos activos y completados">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Folio" Width="1.4*" MinWidth="150">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Folio}" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding ProductionNotice}" FontSize="11"
+                                                               Foreground="{StaticResource BrandAccentBrush}"
+                                                               Visibility="{Binding ProductionNotice, Converter={StaticResource VisibleWhenNotEmpty}}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="Estado" Width="170">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource StatusBadgeBorder}" Margin="8,0"
-                                        Background="{Binding Status, Converter={StaticResource OrderStatusToBackground}}">
-                                    <TextBlock Text="{Binding Status, Converter={StaticResource OrderStatusToText}}"
-                                               Foreground="{Binding Status, Converter={StaticResource OrderStatusToForeground}}"
-                                               FontSize="12" FontWeight="SemiBold" />
-                                </Border>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Estado" Width="160" MinWidth="140">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource StatusBadgeBorder}"
+                                                        Background="{Binding Status, Converter={StaticResource OrderStatusToBackground}}">
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource OrderStatusToText}}"
+                                                               Foreground="{Binding Status, Converter={StaticResource OrderStatusToForeground}}"
+                                                               FontSize="12" FontWeight="SemiBold" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="Total"
-                                        Binding="{Binding TotalCents, Converter={StaticResource CentsToMxn}}"
-                                        Width="140" />
+                                    <DataGridTextColumn Header="Total"
+                                                        Binding="{Binding TotalCents, Converter={StaticResource CentsToMxn}}"
+                                                        Width="140" MinWidth="135" />
 
-                    <DataGridTextColumn Header="Creado" Binding="{Binding CreatedAtText}" Width="150" />
-                </DataGrid.Columns>
-            </DataGrid>
+                                    <DataGridTextColumn Header="Creado" Binding="{Binding CreatedAtText}" Width="155" MinWidth="150" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Cancelled orders with Razón column -->
+                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,0,0,4"
+                            Visibility="{Binding HasCancelledOrders, Converter={StaticResource VisibleWhenTrue}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding CancelledOrdersHeader}" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource ErrorTextBrush}" Margin="0,0,0,10" />
+                            <DataGrid x:Name="CancelledOrdersGrid"
+                                      Style="{StaticResource AdminDataGrid}"
+                                      ItemsSource="{Binding CancelledOrders}"
+                                      SelectedItem="{Binding SelectedCancelledOrder, Mode=TwoWay}"
+                                      RowHeight="52"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                      MouseDoubleClick="OnOrderDoubleClick"
+                                      AutomationProperties.Name="Pedidos cancelados">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Folio" Width="*" MinWidth="130">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Folio}" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="Estado" Width="125" MinWidth="120">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource StatusBadgeBorder}"
+                                                        Background="{Binding Status, Converter={StaticResource OrderStatusToBackground}}">
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource OrderStatusToText}}"
+                                                               Foreground="{Binding Status, Converter={StaticResource OrderStatusToForeground}}"
+                                                               FontSize="12" FontWeight="SemiBold" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="Razón" Width="1.4*" MinWidth="165">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding CancellationReasonText}"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{StaticResource ErrorTextBrush}"
+                                                           FontWeight="SemiBold"
+                                                           FontSize="12" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTextColumn Header="Total"
+                                                        Binding="{Binding TotalCents, Converter={StaticResource CentsToMxn}}"
+                                                        Width="135" MinWidth="130" />
+
+                                    <DataGridTextColumn Header="Creado" Binding="{Binding CreatedAtText}" Width="155" MinWidth="150" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
 
             <Border Style="{StaticResource CardBorder}"
                     Visibility="{Binding ShowEmptyState, Converter={StaticResource VisibleWhenTrue}}"

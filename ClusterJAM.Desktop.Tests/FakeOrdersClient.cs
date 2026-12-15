@@ -244,7 +244,8 @@ internal sealed class FakeOrdersClient : IOrdersClient
         string folio = "JAM-000124",
         string status = OrderStatus.Confirmed,
         long totalCents = 58000,
-        bool productionPending = false) =>
+        bool productionPending = false,
+        string? cancellationReason = null) =>
         new(
             orderId ?? OrderId,
             folio,
@@ -253,7 +254,8 @@ internal sealed class FakeOrdersClient : IOrdersClient
             "MXN",
             new DateTimeOffset(2026, 12, 1, 15, 30, 0, TimeSpan.Zero),
             3,
-            productionPending);
+            productionPending,
+            cancellationReason);
 
     public static OrderDetail CreateSamplePickupDetail(Guid? orderId = null) =>
         new(

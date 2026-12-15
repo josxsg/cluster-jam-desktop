@@ -67,7 +67,8 @@
                      AutomationProperties.Name="Cargando archivos de fabricación" />
 
         <!-- Manufacturing manifest content -->
-        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="ManufacturingScroll" Grid.Row="4" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding HasManufacturing, Converter={StaticResource VisibleWhenTrue}}">
             <StackPanel Margin="0,0,8,0">
                 <!-- Design metadata summary -->
@@ -91,12 +92,14 @@
                                   Style="{StaticResource AdminDataGrid}"
                                   ItemsSource="{Binding Applications}"
                                   RowHeight="56"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                   Visibility="{Binding HasApplications, Converter={StaticResource VisibleWhenTrue}}"
                                   AutomationProperties.Name="Aplicaciones de fabricación">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Cara" Binding="{Binding FaceLabel}" Width="78" />
-                                <DataGridTextColumn Header="Zona" Binding="{Binding ZoneCode}" Width="125" />
-                                <DataGridTemplateColumn Header="Posición" Width="175">
+                                <DataGridTextColumn Header="Cara" Binding="{Binding FaceLabel}" Width="78" MinWidth="78" />
+                                <DataGridTextColumn Header="Zona" Binding="{Binding ZoneCode}" Width="125" MinWidth="125" />
+                                <DataGridTemplateColumn Header="Posición" Width="175" MinWidth="175">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
@@ -107,7 +110,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Medidas reales" Width="130">
+                                <DataGridTemplateColumn Header="Medidas reales" Width="130" MinWidth="130">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
@@ -118,8 +121,8 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Giro" Binding="{Binding RotationText}" Width="64" />
-                                <DataGridTemplateColumn Header="Original" Width="*">
+                                <DataGridTextColumn Header="Giro" Binding="{Binding RotationText}" Width="68" MinWidth="68" />
+                                <DataGridTemplateColumn Header="Original" Width="*" MinWidth="150">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding OriginalSummary}" TextWrapping="Wrap"
@@ -127,14 +130,15 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Acción" Width="125">
+                                <DataGridTemplateColumn Header="Acción" Width="130" MinWidth="130">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Button Content="Descargar"
                                                     Command="{Binding DataContext.DownloadArtifactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource PrimaryButton}"
-                                                    Padding="10,6" Margin="0" FontSize="12" />
+                                                    VerticalAlignment="Center"
+                                                    Padding="12,6" Margin="0" FontSize="12" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -176,38 +180,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Original files -->
-                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="Archivos originales" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
-                        <DataGrid x:Name="OriginalsGrid"
-                                  Style="{StaticResource AdminDataGrid}"
-                                  ItemsSource="{Binding Originals}"
-                                  RowHeight="46"
-                                  Visibility="{Binding HasOriginals, Converter={StaticResource VisibleWhenTrue}}"
-                                  AutomationProperties.Name="Archivos originales">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Formato" Binding="{Binding FormatLabel}" Width="90" />
-                                <DataGridTextColumn Header="Resolución" Binding="{Binding DimensionsPxText}" Width="140" />
-                                <DataGridTextColumn Header="Tamaño" Binding="{Binding SizeText}" Width="*" />
-                                <DataGridTemplateColumn Header="Acción" Width="150">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="Descargar original"
-                                                    Command="{Binding DataContext.DownloadArtifactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    Padding="10,6" Margin="6,4" FontSize="12" />
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                        <TextBlock Text="No hay archivos originales disponibles."
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   Visibility="{Binding HasOriginals, Converter={StaticResource VisibleWhenFalse}}" />
-                    </StackPanel>
-                </Border>
-
                 <!-- Preview files -->
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
@@ -219,21 +191,24 @@
                         <DataGrid x:Name="PreviewsGrid"
                                   Style="{StaticResource AdminDataGrid}"
                                   ItemsSource="{Binding Previews}"
-                                  RowHeight="46"
+                                  RowHeight="56"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                   Visibility="{Binding HasPreviews, Converter={StaticResource VisibleWhenTrue}}"
                                   AutomationProperties.Name="Vistas previas de fabricación">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Tipo" Binding="{Binding KindLabel}" Width="170" />
-                                <DataGridTextColumn Header="Formato" Binding="{Binding FormatLabel}" Width="90" />
-                                <DataGridTextColumn Header="Resolución" Binding="{Binding DimensionsPxText}" Width="140" />
-                                <DataGridTextColumn Header="Tamaño" Binding="{Binding SizeText}" Width="*" />
-                                <DataGridTemplateColumn Header="Acción" Width="165">
+                                <DataGridTextColumn Header="Tipo" Binding="{Binding KindLabel}" Width="170" MinWidth="160" />
+                                <DataGridTextColumn Header="Formato" Binding="{Binding FormatLabel}" Width="90" MinWidth="90" />
+                                <DataGridTextColumn Header="Resolución" Binding="{Binding DimensionsPxText}" Width="140" MinWidth="140" />
+                                <DataGridTextColumn Header="Tamaño" Binding="{Binding SizeText}" Width="*" MinWidth="100" />
+                                <DataGridTemplateColumn Header="Acción" Width="210" MinWidth="210">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Button Content="Descargar vista previa"
                                                     Command="{Binding DataContext.DownloadArtifactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
-                                                    Padding="10,6" Margin="6,4" FontSize="12" />
+                                                    VerticalAlignment="Center"
+                                                    Padding="12,6" Margin="0" FontSize="12" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>

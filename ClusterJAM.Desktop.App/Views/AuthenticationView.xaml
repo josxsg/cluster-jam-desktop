@@ -10,8 +10,12 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid Background="{StaticResource SurfaceBackgroundBrush}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Border Style="{StaticResource CardBorder}" Width="410" Margin="24,40" Padding="28"
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border Style="{StaticResource CardBorder}" Width="410" Margin="24,24" Padding="28"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Border.Effect>
                     <DropShadowEffect Color="#211F1D" BlurRadius="8" ShadowDepth="2" Opacity="0.08" />
@@ -89,8 +93,6 @@
                     <Button Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}"
                             Style="{StaticResource PrimaryButton}" IsDefault="True"
                             Visibility="{Binding ShowSubmit, Converter={StaticResource VisibleWhenTrue}}" />
-                    <Button Content="Ya tengo un código" Command="{Binding NavigateCommand}" CommandParameter="ResetPassword"
-                            Visibility="{Binding IsRecovery, Converter={StaticResource VisibleWhenTrue}}" />
                     <Button Content="Solicitar otro código de recuperación" Command="{Binding ResendCommand}"
                             Visibility="{Binding IsReset, Converter={StaticResource VisibleWhenTrue}}" />
                     <Button Content="Volver al acceso" Command="{Binding NavigateCommand}" CommandParameter="Login"
@@ -98,7 +100,7 @@
                 </StackPanel>
             </Border>
         </ScrollViewer>
-        <TextBlock Text="CLUSTER JAM · CONSOLA DE GESTIÓN" FontSize="10" Foreground="{StaticResource TextMutedBrush}"
-                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" IsHitTestVisible="False" />
+        <TextBlock Grid.Row="1" Text="CLUSTER JAM · CONSOLA DE GESTIÓN" FontSize="10" Foreground="{StaticResource TextMutedBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,14" IsHitTestVisible="False" />
     </Grid>
 </UserControl>

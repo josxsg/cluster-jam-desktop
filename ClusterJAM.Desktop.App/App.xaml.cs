@@ -72,10 +72,6 @@ public partial class App : Application
                 printsService,
                 new WpfPhotoInteractionService());
 
-            IPersonalizationTemplatesClient templatesClient = new PersonalizationTemplatesHttpClient(authenticatedApi);
-            var templatesWorkspace = new TemplatesWorkspaceViewModel(
-                new PersonalizationTemplatesService(templatesClient), catalogService);
-
             IReportsClient reportsClient = new ReportsHttpClient(authenticatedApi);
             var reportsService = new ReportsService(reportsClient);
             var reportsWorkspace = new ReportsWorkspaceViewModel(reportsService);
@@ -86,7 +82,6 @@ public partial class App : Application
                 catalogWorkspace,
                 ordersWorkspace,
                 printsWorkspace,
-                templatesWorkspace,
                 reportsWorkspace,
                 dashboardWorkspace));
             MainWindow.Show();

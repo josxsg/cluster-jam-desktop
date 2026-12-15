@@ -94,38 +94,47 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Pago:" Margin="0,0,12,6"
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Razón:" Margin="0,0,12,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Visibility="{Binding ShowCancellationReason, Converter={StaticResource VisibleWhenTrue}}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CancellationReasonText}"
+                                           Foreground="{StaticResource ErrorTextBrush}" FontWeight="SemiBold"
+                                           Margin="0,0,0,6"
+                                           Visibility="{Binding ShowCancellationReason, Converter={StaticResource VisibleWhenTrue}}" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Pago:" Margin="0,0,12,6"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PaymentStatusText}"
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PaymentStatusText}"
                                            FontWeight="SemiBold" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Creado:" Margin="0,0,12,6"
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Creado:" Margin="0,0,12,6"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CreatedAtText}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CreatedAtText}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Modalidad:" Margin="0,0,12,6"
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Modalidad:" Margin="0,0,12,6"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock Grid.Row="2" Grid.Column="1"
+                                <TextBlock Grid.Row="3" Grid.Column="1"
                                            Text="{Binding Order.Delivery.Mode, Converter={StaticResource OrderDeliveryModeToText}}"
                                            FontWeight="SemiBold" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Mercancía:" Margin="0,0,12,6"
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Mercancía:" Margin="0,0,12,6"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock Grid.Row="3" Grid.Column="1"
+                                <TextBlock Grid.Row="4" Grid.Column="1"
                                            Text="{Binding Order.MerchandiseCents, Converter={StaticResource CentsToMxn}}"
                                            Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Envío:" Margin="0,0,12,6"
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Envío:" Margin="0,0,12,6"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock Grid.Row="4" Grid.Column="1"
+                                <TextBlock Grid.Row="5" Grid.Column="1"
                                            Text="{Binding Order.Delivery.ShippingCents, Converter={StaticResource CentsToMxn}}"
                                            Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Total:" Margin="0,4,12,0"
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Total:" Margin="0,4,12,0"
                                            FontWeight="SemiBold" />
-                                <TextBlock Grid.Row="5" Grid.Column="1"
+                                <TextBlock Grid.Row="6" Grid.Column="1"
                                            Text="{Binding Order.TotalCents, Converter={StaticResource CentsToMxn}}"
                                            FontWeight="Bold" FontSize="15" Margin="0,4,0,0" />
                             </Grid>
