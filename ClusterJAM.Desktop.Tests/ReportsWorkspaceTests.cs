@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -31,7 +33,10 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
         Assert.All(fake.Requests, request => Assert.Equal(fake.Requests[0].Interval, request.Interval));
         Assert.Equal(10, fake.Requests[2].Limit);
         Assert.Equal(30, vm.DailyRows.Count);
+        Assert.Equal(30, vm.DailyChart!.Points.Count);
+        Assert.Contains("$200.00 MXN", vm.FinancialChartScale);
         Assert.Equal(6, vm.StatusRows.Count);
+        Assert.Equal(6, vm.StatusChartRows.Count);
         Assert.Single(vm.GarmentRows);
         Assert.Contains("-$76.55", vm.FinancialSummary);
         Assert.Equal("-$76.55 MXN", vm.FinancialTotals!.Net);
@@ -107,7 +112,10 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
             Assert.Equal("El límite de prendas debe ser un entero entre 1 y 100.", vm.ValidationMessage);
         }
         Assert.Empty(vm.DailyRows);
+        Assert.Null(vm.DailyChart);
+        Assert.Empty(vm.FinancialChartScale);
         Assert.Empty(vm.StatusRows);
+        Assert.Empty(vm.StatusChartRows);
         Assert.Empty(vm.GarmentRows);
     });
 
@@ -200,7 +208,42 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
         Assert.Null(vm.FinancialMetadata);
         Assert.Null(vm.OrdersMetadata);
         Assert.Null(vm.GarmentsMetadata);
+        Assert.Null(vm.DailyChart);
+        Assert.Empty(vm.FinancialChartScale);
+        Assert.Empty(vm.StatusChartRows);
         Assert.Empty(vm.OrdersTotal);
+    });
+
+    [Fact]
+    public Task NativeChartRespondsToResizeAndClearedDataWithoutRetainingOldDrawing() => wpf.RunAsync(async () =>
+    {
+        var chart = new DailyPaymentsChart();
+        chart.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/ClusterJAM.Desktop.App;component/Styles/Theme.xaml", UriKind.Relative)
+        });
+        var day = new DateOnly(2026, 12, 9);
+        void Layout(double width)
+        {
+            chart.Measure(new Size(width, 200));
+            chart.Arrange(new Rect(0, 0, width, 200));
+            chart.UpdateLayout();
+        }
+        Layout(320);
+        Assert.Null(VisualTreeHelper.GetDrawing(chart));
+        chart.Points = [new DailyChartPoint(day.AddDays(-1), 0, 1), new DailyChartPoint(day, 1, 0)];
+        Layout(320);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        var small = VisualTreeHelper.GetDrawing(chart)!.Bounds;
+        Layout(640);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        var large = VisualTreeHelper.GetDrawing(chart)!.Bounds;
+        Assert.True(large.Width > small.Width);
+        Assert.InRange(large.Right, 0, 640);
+        chart.Points = [];
+        Layout(640);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Null(VisualTreeHelper.GetDrawing(chart));
     });
 
     [Theory]
@@ -270,6 +313,29 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 Assert.Same(view.FindName(grids[index]), Find<DataGrid>(tabs));
                 Save(content, $"Reports-{scenario}-{width}-tab-{index}", width, height);
+                if (index == 0)
+                {
+                    var dailyChart = (DailyPaymentsChart)view.FindName("DailyChart");
+                    Assert.Contains("Valores exactos", AutomationProperties.GetName(dailyChart));
+                    Assert.NotNull(UIElementAutomationPeer.CreatePeerForElement(dailyChart));
+                    if (scenario is not ("partial" or "loading"))
+                    {
+                        Assert.Equal(vm.DailyRows.Count, dailyChart.Points!.Count);
+                    }
+                    scroll.ScrollToEnd();
+                    content.UpdateLayout();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    Save(content, $"Reports-{scenario}-{width}-tab-{index}-bottom", width, height);
+                }
+                else if (index == 1)
+                {
+                    var statusChart = (ItemsControl)view.FindName("StatusChart");
+                    Assert.Equal(vm.StatusChartRows.Count, statusChart.Items.Count);
+                    scroll.ScrollToEnd();
+                    content.UpdateLayout();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    Save(content, $"Reports-{scenario}-{width}-tab-{index}-bottom", width, height);
+                }
             }
             Assert.Equal(requestsBeforeSwitching, fake.Requests.Count);
             Assert.Empty(errors.Errors);
@@ -279,6 +345,8 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
             await Dispatcher.Yield(DispatcherPriority.Background);
             Assert.Empty(errors.Errors);
             Assert.Null(vm.Financial.Value);
+            Assert.Null(vm.DailyChart);
+            Assert.Empty(vm.StatusChartRows);
             Assert.Null(vm.Garments.Value);
             Assert.True(shell.ShowAuthentication);
         }

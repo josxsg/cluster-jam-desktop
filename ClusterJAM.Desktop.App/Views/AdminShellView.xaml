@@ -10,9 +10,7 @@
              xmlns:ordersViews="clr-namespace:ClusterJAM.Desktop.App.Views.Orders"
              xmlns:personalizationViews="clr-namespace:ClusterJAM.Desktop.App.Views.Personalization"
              xmlns:reportsVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Reports"
-             xmlns:reportsViews="clr-namespace:ClusterJAM.Desktop.App.Views.Reports"
-             xmlns:dashboardVm="clr-namespace:ClusterJAM.Desktop.App.ViewModels.Dashboard"
-             xmlns:dashboardViews="clr-namespace:ClusterJAM.Desktop.App.Views.Dashboard">
+             xmlns:reportsViews="clr-namespace:ClusterJAM.Desktop.App.Views.Reports">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -32,9 +30,6 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type reportsVm:ReportsWorkspaceViewModel}">
                 <reportsViews:ReportsWorkspaceView />
-            </DataTemplate>
-            <DataTemplate DataType="{x:Type dashboardVm:DashboardWorkspaceViewModel}">
-                <dashboardViews:DashboardWorkspaceView />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -106,18 +101,6 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
                             <TextBlock Text="Reportes" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                            Style="{StaticResource SidebarNavButton}"
-                            Tag="{Binding DashboardNavTag}"
-                            Command="{Binding SelectModuleCommand}"
-                            CommandParameter="Dashboard"
-                            Visibility="{Binding HasDashboardModule, Converter={StaticResource VisibleWhenTrue}}"
-                            AutomationProperties.Name="Módulo Resumen">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE80A;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,12,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Resumen" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>

@@ -170,9 +170,11 @@ public sealed class ShellAndValidationTests
 
         shell.SelectModuleCommand.Execute("Orders");
         shell.SelectModuleCommand.Execute("Templates");
+        shell.SelectModuleCommand.Execute("Dashboard");
         shell.SelectModuleCommand.Execute("UnknownModule");
 
         Assert.DoesNotContain("Templates", Enum.GetNames<AdminModule>());
+        Assert.DoesNotContain("Dashboard", Enum.GetNames<AdminModule>());
         Assert.Equal(AdminModule.Catalog, shell.SelectedModule);
         Assert.Same(catalogWorkspace, shell.ActiveWorkspace);
     }
