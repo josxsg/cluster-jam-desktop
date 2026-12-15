@@ -34,6 +34,9 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
         Assert.Equal(6, vm.StatusRows.Count);
         Assert.Single(vm.GarmentRows);
         Assert.Contains("-$76.55", vm.FinancialSummary);
+        Assert.Equal("-$76.55 MXN", vm.FinancialTotals!.Net);
+        Assert.Equal("6", vm.OrdersTotal);
+        Assert.Contains("Ciudad de México", vm.FinancialMetadata!.Generated);
         Assert.Contains("6", vm.OrdersSummary);
         Assert.NotEmpty(vm.FinancialStamp);
         Assert.NotEmpty(vm.OrdersStamp);
@@ -193,11 +196,17 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
         Assert.Empty(vm.FinancialSummary);
         Assert.Empty(vm.OrdersSummary);
         Assert.Empty(vm.GarmentsStamp);
+        Assert.Null(vm.FinancialTotals);
+        Assert.Null(vm.FinancialMetadata);
+        Assert.Null(vm.OrdersMetadata);
+        Assert.Null(vm.GarmentsMetadata);
+        Assert.Empty(vm.OrdersTotal);
     });
 
     [Theory]
     [InlineData("loaded", 1180, 780)]
     [InlineData("loaded", 820, 620)]
+    [InlineData("empty", 1180, 780)]
     [InlineData("empty", 820, 620)]
     [InlineData("partial", 820, 620)]
     [InlineData("loading", 820, 620)]
@@ -247,11 +256,22 @@ public sealed class ReportsWorkspaceTests(WpfUiFixture wpf)
             var picker = (DatePicker)view.FindName("FromPicker");
             Assert.True(picker.Focusable);
             Assert.True(KeyboardNavigation.GetIsTabStop(picker));
-            Save(content, $"Reports-{scenario}-{width}-top", width, height);
-            Find<ScrollViewer>(content)!.ScrollToEnd();
-            content.UpdateLayout();
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Save(content, $"Reports-{scenario}-{width}-bottom", width, height);
+            var tabs = (TabControl)view.FindName("ReportTabs");
+            var scroll = (ScrollViewer)view.FindName("ReportsScroll");
+            Assert.Equal(3, tabs.Items.Count);
+            Assert.Equal(0, tabs.SelectedIndex);
+            var requestsBeforeSwitching = fake.Requests.Count;
+            var grids = new[] { "FinancialGrid", "OrdersGrid", "GarmentsGrid" };
+            for (var index = 0; index < tabs.Items.Count; index++)
+            {
+                tabs.SelectedIndex = index;
+                scroll.ScrollToTop();
+                content.UpdateLayout();
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                Assert.Same(view.FindName(grids[index]), Find<DataGrid>(tabs));
+                Save(content, $"Reports-{scenario}-{width}-tab-{index}", width, height);
+            }
+            Assert.Equal(requestsBeforeSwitching, fake.Requests.Count);
             Assert.Empty(errors.Errors);
             await shell.LogoutCommand.ExecuteAsync();
             release.TrySetResult(FakeReportsClient.Financial(fake.Requests[0].Interval));

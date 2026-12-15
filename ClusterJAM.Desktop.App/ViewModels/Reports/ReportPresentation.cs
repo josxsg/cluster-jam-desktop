@@ -7,6 +7,9 @@ namespace ClusterJAM.Desktop.App.ViewModels.Reports;
 
 public sealed record DailyReportRow(string Date, string Payments, string Refunds, string Net);
 public sealed record GarmentReportRow(string ProductName, string GarmentType, string Quantity, string PaidOrders);
+public sealed record ReportMetadataDisplay(string Generated, string Processed);
+public sealed record FinancialTotalsDisplay(string Payments, string Refunds, string Net, string PaymentCount,
+    string RefundCount);
 
 public static class ReportPresentation
 {
@@ -22,14 +25,14 @@ public static class ReportPresentation
 
     public static string Integer(BigInteger value) => value.ToString("N0", Mexican);
 
+    public static ReportMetadataDisplay? Metadata(ReportMetadata? metadata) => metadata is null ? null : new(
+        $"Generado: {Time(metadata.GeneratedAt)}",
+        $"Último procesamiento: {(metadata.LastProcessedAt is { } last ? Time(last) : "Sin eventos procesados")}");
+
     public static string Stamp(ReportMetadata? metadata)
     {
-        if (metadata is null)
-        {
-            return "";
-        }
-        var processed = metadata.LastProcessedAt is { } last ? Time(last) : "Sin eventos procesados";
-        return $"Generado: {Time(metadata.GeneratedAt)}\nÚltimo procesamiento: {processed}";
+        var display = Metadata(metadata);
+        return display is null ? "" : $"{display.Generated}\n{display.Processed}";
     }
 
     public static string Error(Exception error) => error is ApiException api ? api.Status switch
